@@ -12,6 +12,7 @@ import OffersPage, { MapPage } from "@/pages/OffersPage";
 import { HotelPage, HotelsPage } from "@/pages/HotelPages";
 import { AboutPage, ContactPage, DestinationsPage, ServicesPage } from "@/pages/InfoPages";
 import PaymentPage from "@/pages/PaymentPage";
+import { HubAboutPage, HubContactPage, NewsPage, TrendsPage } from "@/pages/HubPages";
 import BecomeHostPage from "@/pages/BecomeHostPage";
 import OfferFormPage from "@/pages/OfferFormPage";
 import ManagePage from "@/pages/ManagePage";
@@ -62,6 +63,10 @@ export default function App() {
         <Route path="/connexion" element={<LoginPage />} />
         <Route path="/compte" element={<AccountPage />} />
         <Route path="/destinations" element={<DestinationsPage />} />
+        <Route path="/a-propos" element={<HubAboutPage />} />
+        <Route path="/contact" element={<HubContactPage />} />
+        <Route path="/nouveautes" element={<NewsPage />} />
+        <Route path="/tendances" element={<TrendsPage />} />
         <Route path="/paiement/:id" element={<PaymentPage />} />
         <Route path="/devenir-hote" element={<BecomeHostPage />} />
         <Route path="/gestion" element={<ManagePage />} />

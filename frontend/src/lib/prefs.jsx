@@ -5,7 +5,7 @@ import { api } from "@/services/api";
 
 const Prefs = createContext(null);
 export const CURRENCIES = [["XAF", "FCFA"], ["EUR", "€"], ["USD", "$"], ["NGN", "₦"], ["KES", "KSh"]];
-const ROLES = { CLIENT: "Voyageur", HOTE: "Hôte", DIRECTEUR: "Directeur", PDG: "PDG", ADMIN: "Administrateur", SUPERADMIN: "Super-administrateur" };
+const ROLES = { CLIENT: "Voyageur", HOTE: "Hôte", DIRECTEUR: "Gérant d'hôtel", RECEPTIONNISTE: "Réceptionniste", PDG: "PDG", ADMIN: "Administrateur" };
 const load = (k, d) => { try { return localStorage.getItem(`hh-${k}`) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(`hh-${k}`, v); } catch { /* navigation privée */ } };
 
@@ -14,7 +14,8 @@ export function PrefsProvider({ children }) {
   const [dark, setD] = useState(() => load("dark", window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "1" : "0") === "1");
   const [currency, setC] = useState(() => { const c = load("currency", "XAF"); return CURRENCIES.some(([k]) => k === c) ? c : "XAF"; });
   const [rates, setRates] = useState({ XAF: 1 });
-  useEffect(() => { api.get("/settings").then((r) => setRates(r.rates)).catch(() => {}); }, []);
+  const [refund, setRefund] = useState(null);
+  useEffect(() => { api.get("/settings").then((r) => { setRates(r.rates); setRefund(r.refund ?? null); }).catch(() => {}); }, []);
   useEffect(() => { document.documentElement.lang = lang; document.documentElement.style.colorScheme = dark ? "dark" : "light"; }, [lang, dark]);
 
   /** t("Bonjour {name}", { name }) : le texte français sert de clé. */
@@ -27,7 +28,7 @@ export function PrefsProvider({ children }) {
   const value = useMemo(() => {
     const locale = lang === "fr" ? "fr-FR" : "en-GB";
     return {
-      t, lang, dark, currency, locale,
+      t, lang, dark, currency, locale, refund,
       setLang: (v) => { setL(v); save("lang", v); },
       setDark: (v) => { setD(v); save("dark", v ? "1" : "0"); },
       setCurrency: (v) => { setC(v); save("currency", v); },
@@ -43,7 +44,7 @@ export function PrefsProvider({ children }) {
         return d.toLocaleDateString(locale, opts);
       },
     };
-  }, [t, lang, dark, currency, rates]);
+  }, [t, lang, dark, currency, rates, refund]);
   return <Prefs.Provider value={value}>{children}</Prefs.Provider>;
 }
 export const usePrefs = () => useContext(Prefs);

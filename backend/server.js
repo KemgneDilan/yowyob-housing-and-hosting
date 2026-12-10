@@ -2,7 +2,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import express from "express";
-import { all, get, insert, run, tx, update } from "./db.js";
+import { all, get, insert, ready, run, tx, update } from "./db.js";
 import { endSession, getCurrentUser, hashPassword, startSession, verifyPassword } from "./auth.js";
 import { HttpError, email, fail, int, list, need, num, password, text } from "./http.js";
 import * as U from "./users.js";
@@ -19,10 +19,9 @@ const me = async (req) => (await getCurrentUser(req)) ?? fail(401, "Connexion re
 const auth = (fn) => async (req, res) => { const u = await me(req); res.json((await fn(u, req)) ?? { ok: true }); };
 const open = (fn) => async (req, res) => res.json((await fn(req, await getCurrentUser(req))) ?? { ok: true });
 const admin = (fn) => auth((u, req) => { U.requireAdmin(u); return fn(u, req); });
-const superAdmin = (fn) => auth((u, req) => { U.requireRole(u, "SUPERADMIN"); return fn(u, req); });
-const pdg = (fn) => auth((u, req) => { U.requireRole(u, "PDG"); return fn(u, req); });
 const id = (req) => int(req.params.id, 1, Number.MAX_SAFE_INTEGER, "Identifiant invalide");
-app.use((req, _res, next) => { req.body ??= {}; next(); });
+// En ligne, la base est mise à jour au premier appel (nouvelles colonnes).
+app.use("/api", async (req, _res, next) => { req.body ??= {}; await ready(); next(); });
 
 // ── Comptes ─────────────────────────────────────────────────
 const emailFree = async (e, except = 0) => { if ((await get("SELECT 1 FROM users WHERE email = ? AND id <> ?", e, except))) fail(409, "Un compte existe déjà avec cet e-mail"); return e; };
@@ -39,6 +38,7 @@ app.post("/api/auth/register", async (req, res) => {
   const uid = (await insert("users", { first_name, last_name, email: (await emailFree(email(b.email))), phone: (await phoneOf(b.phone)), city: text(b.city, 80) ?? null, password_hash: hashPassword(password(b.password)) }));
   const user = (await U.findUserById(Number(uid)));
   startSession(res, user);
+  await U.log(user, "Compte créé", user.email);
   res.status(201).json({ user });
 });
 app.post("/api/auth/login", async (req, res) => {
@@ -68,12 +68,18 @@ app.patch("/api/auth/me", auth(async (u, req) => {
   if (b.phone !== undefined) row.phone = (await phoneOf(b.phone, u.id));
   for (const [k, c] of [["city", "city"], ["address", "address"], ["gender", "gender"], ["birthDate", "birth_date"], ["bio", "bio"]]) if (b[k] !== undefined) row[c] = text(b[k], 500) ?? null;
   if (b.interests !== undefined) row.interests = JSON.stringify(list(b.interests, 20));
+  // Photo de profil : un fichier public envoyé par la personne elle-même, ou rien.
+  if (b.avatar !== undefined) {
+    row.avatar = text(b.avatar, 200) ?? null;
+    if (row.avatar) { need(/^\/api\/files\/[0-9a-f]{32}$/.test(row.avatar), "Photo invalide"); await checkFiles([row.avatar], u); need(!(await get("SELECT private FROM files WHERE id = ?", row.avatar.slice(11))).private, "Photo invalide"); }
+  }
   (await update("users", u.id, row));
   return { user: (await U.findUserById(u.id)) };
 }));
 app.put("/api/auth/password", auth(async (u, req) => {
   if (!verifyPassword(String(req.body.current ?? ""), (await get("SELECT password_hash AS h FROM users WHERE id = ?", u.id)).h)) fail(400, "Ancien mot de passe incorrect");
   (await update("users", u.id, { password_hash: hashPassword(password(req.body.next)) }));
+  await U.log(u, "Mot de passe modifié", u.email);
 }));
 
 // ── Fichiers ────────────────────────────────────────────────
@@ -83,7 +89,11 @@ app.post("/api/files", async (req, _res, next) => { await me(req); next(); }, ex
 app.get("/api/files/:id", async (req, res) => (await sendFile(req.params.id, (await getCurrentUser(req)), res)));
 
 // ── Réglages publics et contact ─────────────────────────────
-app.get("/api/settings", open(async () => ({ rates: (await U.setting("rates")) })));
+app.get("/api/settings", open(async () => ({
+  rates: (await U.setting("rates")),
+  // Règles de remboursement, pour annoncer le montant avant d'annuler.
+  refund: { fullDays: await U.setting("refund_full_days"), partialDays: await U.setting("refund_partial_days"), partialPct: await U.setting("refund_partial_pct") },
+})));
 app.post("/api/contact", open(async (req) => {
   const b = req.body;
   (await insert("contact_messages", { name: text(b.name, 100) ?? fail(400, "Nom obligatoire"), email: email(b.email), subject: text(b.subject, 200) ?? "", message: text(b.message) ?? fail(400, "Message obligatoire") }));
@@ -99,6 +109,7 @@ app.get("/api/offers/:id", open(async (req, u) => { (await B.sweep()); return (a
 app.post("/api/offers", auth(async (u, req) => ({ offer: (await O.createOffer(u, req.body)) })));
 app.patch("/api/offers/:id", auth(async (u, req) => ({ offer: (await O.editOffer(u, req.params.id, req.body)) })));
 app.delete("/api/offers/:id", auth(async (u, req) => (await O.removeOffer(u, req.params.id))));
+app.get("/api/hosts", open(async (req) => ({ hosts: (await O.listHosts(req.query.platform)) })));
 app.get("/api/hotels", open(async (req) => ({ hotels: (await O.listHotels(req.query)) })));
 app.get("/api/hotels/:id", open(async (req, u) => { (await B.sweep()); return (await O.hotelDetail(req.params.id, req.query, u)); }));
 app.patch("/api/hotels/:id", auth(async (u, req) => ({ hotel: (await O.updateHotel(u, req.params.id, req.body)) })));
@@ -110,11 +121,26 @@ app.delete("/api/favorites/:offer", auth(async (u, req) => { (await run("DELETE 
 
 // ── Réservations et avis ────────────────────────────────────
 app.get("/api/bookings", auth(async (u) => ({ bookings: (await B.myBookings(u)) })));
+app.post("/api/bookings/quote", auth(async (u, req) => (await B.quoteBooking(u, req.body))));
 app.post("/api/bookings", auth(async (u, req) => ({ booking: (await B.createBooking(u, req.body)) })));
 app.post("/api/bookings/:id", auth(async (u, req) => ({ booking: (await B.act(u, id(req), req.body)) })));
 app.get("/api/reviews", auth(async (u) => ({ reviews: (await O.reviewsWhere("r.user_id = ?", u.id)) })));
 app.post("/api/reviews", auth(async (u, req) => (await B.addReview(u, req.body))));
 app.post("/api/reviews/:id/reply", auth(async (u, req) => (await B.replyReview(u, id(req), req.body))));
+
+// ── Paiements du voyageur : en attente, en cours, historique ─
+app.get("/api/payments", auth(async (u) => {
+  const bookings = await B.myBookings(u);
+  const history = await all(`SELECT p.id, p.booking_id AS bookingId, p.amount, p.method, p.refunded, p.created_at AS createdAt, b.platform, b.status, COALESCE(o.title, 'Privatisation de l''hôtel') AS title, COALESCE(h.name, o.host) AS host
+    FROM payments p JOIN bookings b ON b.id = p.booking_id LEFT JOIN offers o ON o.id = b.offer_id LEFT JOIN hotels h ON h.id = b.hotel_id WHERE b.user_id = ? ORDER BY p.id DESC LIMIT 200`, u.id);
+  return {
+    // À payer maintenant ; puis payé mais pas encore terminé (acceptation de l'hôtel, reste à l'arrivée, espèces).
+    pending: bookings.filter((b) => b.status === "UNPAID"),
+    ongoing: bookings.filter((b) => (b.status === "PAID" || (b.status === "CONFIRMED" && (b.paid < (b.total ?? 0)))) || (b.status === "PENDING" && b.total > 0)),
+    history,
+    ...(await wallet(u)),
+  };
+}));
 
 // ── Porte-monnaie ───────────────────────────────────────────
 const wallet = async (u) => ({ balance: (await U.balance(u.id)), transactions: (await all("SELECT id, amount, type, booking_id AS bookingId, created_at AS createdAt FROM wallet_tx WHERE user_id = ? ORDER BY id DESC LIMIT 100", u.id)) });
@@ -124,6 +150,7 @@ app.post("/api/wallet/:move", auth(async (u, req) => (await tx(async () => {
   if (req.params.move === "recharge") (await U.walletTx(u.id, n, "RECHARGE"));
   else if (req.params.move === "withdraw") { if ((await U.balance(u.id)) < n) fail(409, "Solde insuffisant dans votre porte-monnaie"); (await U.walletTx(u.id, -n, "RETRAIT")); }
   else fail(404, "Route inconnue");
+  await U.log(u, req.params.move === "recharge" ? "Porte-monnaie rechargé" : "Retrait du porte-monnaie", u.email, `${n} FCFA`);
   return (await wallet(u));
 }))));
 
@@ -139,8 +166,11 @@ async function canWrite(u, other) {
 app.get("/api/messages", auth(async (u) => {
   const ids = new Set((await all("SELECT from_id AS a, to_id AS b FROM messages WHERE from_id = ? OR to_id = ?", u.id, u.id)).map((m) => (m.a === u.id ? m.b : m.a)));
   const add = (rows) => rows.forEach((r) => r.id !== u.id && ids.add(r.id));
-  if (u.role === "PDG") add((await all("SELECT id FROM users WHERE role='DIRECTEUR' AND created_by = ? AND deleted = 0", u.id)));
-  if (u.role === "DIRECTEUR") add((await all("SELECT owner_id AS id FROM hotels WHERE id = ?", u.hotelId)));
+  if (u.role === "PDG") add((await all("SELECT id FROM users WHERE role IN ('DIRECTEUR','RECEPTIONNISTE') AND hotel_id IN (SELECT id FROM hotels WHERE owner_id = ?) AND deleted = 0", u.id)));
+  if (["DIRECTEUR", "RECEPTIONNISTE"].includes(u.role)) {
+    add((await all("SELECT owner_id AS id FROM hotels WHERE id = ?", u.hotelId)));
+    add((await all("SELECT id FROM users WHERE role IN ('DIRECTEUR','RECEPTIONNISTE') AND hotel_id = ? AND deleted = 0", u.hotelId)));
+  }
   for (const b of (await B.myBookings(u))) if (b.contactId && b.contactId !== u.id) ids.add(b.contactId);
   const people = (await all("SELECT * FROM users WHERE id IN (SELECT value FROM json_each(?))", JSON.stringify([...ids])));
   const contacts = (await Promise.all(people.map(async (r) => ({
@@ -167,26 +197,58 @@ app.get("/api/notifications", auth(async (u) => ({
 })));
 app.post("/api/notifications/read", auth(async (u) => { (await run("UPDATE notifications SET read = 1 WHERE user_id = ?", u.id)); }));
 
-// ── Devenir hôte (vérification d'identité) ──────────────────
+// ── Vérification d'identité (avant la première réservation) ─
+/** Fichiers privés envoyés par la personne elle-même. */
+async function privateFiles(u, urls, min, max, message) {
+  const files = list(urls, max);
+  need(files.length >= min, message);
+  need(files.every((f) => /^\/api\/files\/[0-9a-f]{32}$/.test(f)), "Fichier inconnu");
+  await checkFiles(files, u);
+  return files;
+}
+/** Enregistre une demande de vérification d'identité (pièce + vidéo du visage). */
+async function submitIdentity(u, b) {
+  if (u.idStatus === "APPROVED" || u.idStatus === "PENDING") fail(409, "Votre identité est déjà vérifiée ou en cours de vérification");
+  const files = await privateFiles(u, b.files, 1, 2, "Joignez une photo de votre pièce d'identité");
+  const [video] = await privateFiles(u, b.video ? [b.video] : [], 1, 1, "Enregistrez une courte vidéo de votre visage");
+  need((await get("SELECT type FROM files WHERE id = ?", video.slice(11))).type.startsWith("video/"), "Enregistrez une courte vidéo de votre visage");
+  await insert("identity", { user_id: u.id, doc_type: text(b.docType, 60) ?? "Carte nationale d'identité", doc_number: text(b.docNumber, 60) ?? fail(400, "Numéro du document obligatoire"), files: JSON.stringify(files), video });
+  await update("users", u.id, { id_status: "PENDING" });
+  await U.log(u, "Identité envoyée pour vérification", u.email);
+}
+app.get("/api/identity", auth(async (u) => ({ request: (await get("SELECT status, reason, created_at AS createdAt FROM identity WHERE user_id = ? ORDER BY id DESC", u.id)) ?? null })));
+app.post("/api/identity", auth(async (u, req) => (await tx(async () => {
+  if (u.role !== "CLIENT") fail(403, "Seuls les comptes voyageurs peuvent réserver");
+  await submitIdentity(u, req.body);
+  await U.notifyAdmins("{name} demande la vérification de son identité", { name: U.fullName(u) }, "/admin?tab=kyc");
+  return { user: (await U.findUserById(u.id)) };
+}))));
+
+// ── Devenir hôte : identité + preuve que le logement est à sa disposition ─
 app.get("/api/kyc", auth(async (u) => ({ request: (await get("SELECT status, reason, created_at AS createdAt FROM kyc WHERE user_id = ? ORDER BY id DESC", u.id)) ?? null })));
 app.post("/api/kyc", auth(async (u, req) => (await tx(async () => {
   if (u.role !== "CLIENT") fail(403, "Seuls les comptes voyageurs peuvent devenir hôtes");
   if (u.isHost || u.kycStatus === "PENDING") fail(409, "Une demande est déjà en cours ou acceptée");
-  const b = req.body, files = list(b.files, 3);
+  const b = req.body;
   need(b.accept === true, "Acceptez les conditions d'utilisation");
-  need(files.length, "Joignez au moins une photo de votre pièce d'identité");
-  need(files.every((f) => f.startsWith("/api/files/")), "Fichier inconnu");
-  (await checkFiles(files, u));
+  // L'identité est demandée une seule fois : si elle n'est pas encore envoyée, elle part avec ce dossier.
+  if (!["APPROVED", "PENDING"].includes(u.idStatus)) await submitIdentity(u, b.identity ?? {});
+  const files = await privateFiles(u, b.propertyFiles, 1, 4, "Joignez au moins un justificatif du logement (titre foncier, contrat de bail, facture…)");
   const phone = (await phoneOf(b.phone, u.id)) ?? fail(400, "Numéro de téléphone invalide");
-  (await insert("kyc", { user_id: u.id, full_name: text(b.fullName, 120) ?? fail(400, "Nom complet obligatoire"), doc_type: text(b.docType, 60) ?? "CNI", doc_number: text(b.docNumber, 60) ?? fail(400, "Numéro du document obligatoire"), files: JSON.stringify(files), phone, pay_provider: text(b.payProvider, 60) ?? null, pay_account: text(b.payAccount, 60) ?? null }));
+  (await insert("kyc", {
+    user_id: u.id, full_name: text(b.fullName, 120) ?? fail(400, "Nom complet obligatoire"), doc_type: text(b.propertyType, 80) ?? fail(400, "Choisissez le type de justificatif"),
+    doc_number: text(b.propertyReference, 80) ?? "", files: JSON.stringify(files), phone, property_address: text(b.propertyAddress, 300) ?? fail(400, "Indiquez l'adresse du logement"),
+    pay_provider: text(b.payProvider, 60) ?? null, pay_account: text(b.payAccount, 60) ?? null,
+  }));
   (await update("users", u.id, { kyc_status: "PENDING", phone }));
-  for (const a of (await all("SELECT id FROM users WHERE role IN ('ADMIN','SUPERADMIN') AND deleted = 0"))) (await U.notify(a.id, "{name} demande à devenir hôte", { name: U.fullName(u) }, "/admin?tab=kyc"));
+  await U.log(u, "Demande pour devenir hôte", u.email);
+  await U.notifyAdmins("{name} demande à devenir hôte", { name: U.fullName(u) }, "/admin?tab=kyc");
   return { user: (await U.findUserById(u.id)) };
 }))));
 
 // ── Espace gestion (hôte, directeur, PDG) ───────────────────
 app.get("/api/manage", auth(async (u) => {
-  const hotels = (await U.managedHotels(u));
+  const hotels = (await U.managedHotels(u)), editable = await U.editableHotels(u);
   if (!hotels.length && !u.isHost) fail(403, "Accès réservé");
   const q = hotels.map(() => "?").join(",");
   return {
@@ -194,51 +256,83 @@ app.get("/api/manage", auth(async (u) => {
     reviews: hotels.length ? (await O.reviewsWhere(`r.hotel_id IN (${q})`, ...hotels)) : (await O.reviewsWhere("o.owner_id = ?", u.id)),
     earnings: u.isHost ? (await B.earnings(u)) : null,
     hotels: (await Promise.all(hotels.map(async (h) => ({ ...O.toHotel((await O.hotelRow(h))), stats: (await B.hotelStats(h)) })))),
-    staff: hotels.length ? (await all(`SELECT id, hotel_id AS hotelId, name, role, contact, active FROM staff WHERE hotel_id IN (${q}) ORDER BY name`, ...hotels)) : [],
-    directors: u.role === "PDG" ? (await all("SELECT id, first_name AS firstName, last_name AS lastName, email, phone, gender, hotel_id AS hotelId FROM users WHERE role='DIRECTEUR' AND created_by = ? AND deleted = 0", u.id)) : [],
+    staff: editable.length ? (await all(`SELECT id, hotel_id AS hotelId, name, role, contact, active FROM staff WHERE hotel_id IN (${q}) ORDER BY name`, ...hotels)) : [],
+    // Comptes de l'équipe : gérants (créés par le PDG) et réceptionnistes (créés par le gérant ou le PDG).
+    team: editable.length ? (await all(`SELECT id, first_name AS firstName, last_name AS lastName, email, phone, gender, role, hotel_id AS hotelId FROM users WHERE role IN (${u.role === "PDG" ? "'DIRECTEUR','RECEPTIONNISTE'" : "'RECEPTIONNISTE'"}) AND hotel_id IN (${editable.map(() => "?").join(",")}) AND deleted = 0 ORDER BY role, last_name`, ...editable)) : [],
+    canEdit: !!editable.length || u.isHost,
   };
 }));
 const staffRow = async (u, b) => {
   const hotel_id = text(b.hotelId) ?? u.hotelId;
-  if (!(await U.managedHotels(u)).includes(hotel_id)) fail(403, "Accès réservé");
+  if (!(await U.editableHotels(u)).includes(hotel_id)) fail(403, "Accès réservé");
   return { hotel_id, name: text(b.name, 100) ?? fail(400, "Nom obligatoire"), role: text(b.role, 60) ?? "", contact: text(b.contact, 60) ?? "", active: b.active === false || b.active === 0 ? 0 : 1 };
 };
-const ownStaff = async (u, i) => { const s = (await get("SELECT * FROM staff WHERE id = ?", i)); if (!s || !(await U.managedHotels(u)).includes(s.hotel_id)) fail(404, "Introuvable"); return s; };
+const ownStaff = async (u, i) => { const s = (await get("SELECT * FROM staff WHERE id = ?", i)); if (!s || !(await U.editableHotels(u)).includes(s.hotel_id)) fail(404, "Introuvable"); return s; };
 app.post("/api/staff", auth(async (u, req) => { (await insert("staff", (await staffRow(u, req.body)))); }));
 app.patch("/api/staff/:id", auth(async (u, req) => { const s = (await ownStaff(u, id(req))); (await update("staff", s.id, (await staffRow(u, { hotelId: s.hotel_id, ...req.body })))); }));
 app.delete("/api/staff/:id", auth(async (u, req) => { (await run("DELETE FROM staff WHERE id = ?", (await ownStaff(u, id(req))).id)); }));
-const directorRow = async (u, b, except) => {
-  if (!(await U.managedHotels(u)).includes(b.hotelId)) fail(400, "Choisissez un de vos hôtels");
-  return { first_name: text(b.firstName, 60) ?? fail(400, "Prénom et nom obligatoires"), last_name: text(b.lastName, 60) ?? fail(400, "Prénom et nom obligatoires"), email: (await emailFree(email(b.email), except)), phone: (await phoneOf(b.phone, except)), gender: text(b.gender, 20) ?? null, hotel_id: b.hotelId };
+// Équipe de l'hôtel : le PDG crée les gérants ; le gérant (ou le PDG) crée les réceptionnistes,
+// qui ne font que traiter les réservations.
+const ROLES_BY = { PDG: ["DIRECTEUR", "RECEPTIONNISTE"], DIRECTEUR: ["RECEPTIONNISTE"] };
+const teamRow = async (u, b, except) => {
+  const role = b.role ?? "RECEPTIONNISTE";
+  if (!(ROLES_BY[u.role] ?? []).includes(role)) fail(403, "Accès réservé");
+  const hotel = text(b.hotelId) ?? u.hotelId;
+  if (!(await U.editableHotels(u)).includes(hotel)) fail(400, "Choisissez un de vos hôtels");
+  return { first_name: text(b.firstName, 60) ?? fail(400, "Prénom et nom obligatoires"), last_name: text(b.lastName, 60) ?? fail(400, "Prénom et nom obligatoires"), email: (await emailFree(email(b.email), except)), phone: (await phoneOf(b.phone, except)), gender: text(b.gender, 20) ?? null, hotel_id: hotel, role };
 };
-const ownDirector = async (u, i) => (await get("SELECT id FROM users WHERE id = ? AND role='DIRECTEUR' AND created_by = ? AND deleted = 0", i, u.id)) ?? fail(404, "Introuvable");
-app.post("/api/directors", pdg(async (u, req) => { (await insert("users", { ...(await directorRow(u, req.body, 0)), password_hash: hashPassword(password(req.body.password)), role: "DIRECTEUR", created_by: u.id })); }));
-app.patch("/api/directors/:id", pdg(async (u, req) => {
-  const d = (await ownDirector(u, id(req)));
-  (await update("users", d.id, { ...(await directorRow(u, req.body, d.id)), ...(text(req.body.password) && { password_hash: hashPassword(password(req.body.password)) }) }));
+const ownMember = async (u, i) => {
+  const m = (await get("SELECT id, role, hotel_id, email FROM users WHERE id = ? AND role IN ('DIRECTEUR','RECEPTIONNISTE') AND deleted = 0", i)) ?? fail(404, "Introuvable");
+  if (!(ROLES_BY[u.role] ?? []).includes(m.role) || !(await U.editableHotels(u)).includes(m.hotel_id)) fail(404, "Introuvable");
+  return m;
+};
+const roleName = (r) => (r === "DIRECTEUR" ? "gérant" : "réceptionniste");
+app.post("/api/team", auth(async (u, req) => {
+  const row = await teamRow(u, req.body, 0);
+  await insert("users", { ...row, password_hash: hashPassword(password(req.body.password)), created_by: u.id, id_status: "APPROVED" });
+  await U.log(u, `Compte ${roleName(row.role)} créé`, row.email);
 }));
-app.delete("/api/directors/:id", pdg(async (u, req) => { const d = (await ownDirector(u, id(req))); (await update("users", d.id, { deleted: 1, email: `supprime-${d.id}@invalid`, phone: null })); }));
+app.patch("/api/team/:id", auth(async (u, req) => {
+  const m = await ownMember(u, id(req));
+  const row = await teamRow(u, { role: m.role, ...req.body }, m.id);
+  await update("users", m.id, { ...row, ...(text(req.body.password) && { password_hash: hashPassword(password(req.body.password)) }) });
+  await U.log(u, `Compte ${roleName(row.role)} modifié`, row.email);
+}));
+app.delete("/api/team/:id", auth(async (u, req) => {
+  const m = await ownMember(u, id(req));
+  await update("users", m.id, { deleted: 1, email: `supprime-${m.id}@invalid`, phone: null });
+  await U.log(u, `Compte ${roleName(m.role)} supprimé`, m.email);
+}));
 
 // ── Administration ──────────────────────────────────────────
+const transactions = async () => [
+  ...(await all(`SELECT 'p' || p.id AS id, 'PAIEMENT' AS type, p.amount, p.method, p.commission, p.refunded, p.booking_id AS bookingId, p.created_at AS createdAt, b.platform,
+      u.first_name || ' ' || u.last_name AS person, COALESCE(o.title, 'Privatisation de l''hôtel') AS title
+    FROM payments p JOIN bookings b ON b.id = p.booking_id JOIN users u ON u.id = b.user_id LEFT JOIN offers o ON o.id = b.offer_id ORDER BY p.id DESC LIMIT 500`)),
+  ...(await all(`SELECT 'w' || w.id AS id, w.type, w.amount, NULL AS method, 0 AS commission, 0 AS refunded, w.booking_id AS bookingId, w.created_at AS createdAt, b.platform,
+      u.first_name || ' ' || u.last_name AS person, o.title
+    FROM wallet_tx w JOIN users u ON u.id = w.user_id LEFT JOIN bookings b ON b.id = w.booking_id LEFT JOIN offers o ON o.id = b.offer_id ORDER BY w.id DESC LIMIT 500`)),
+].sort((a, b) => (b.createdAt > a.createdAt ? 1 : b.createdAt < a.createdAt ? -1 : 0));
 app.get("/api/admin", admin(async (u) => {
   const sum = async (c) => (await get(`SELECT COALESCE(SUM(${c}),0) AS s FROM payments`)).s;
   const keys = ["commission_pct", "refund_full_days", "refund_partial_days", "refund_partial_pct", "rates"];
   return {
     users: (await all("SELECT * FROM users WHERE deleted = 0 ORDER BY id")).map(U.publicUser),
     offers: (await all("SELECT * FROM offers WHERE status <> 'deleted' AND parent_id IS NULL ORDER BY platform, title")).map((o) => O.toOffer(o)),
-    kyc: (await all("SELECT k.*, u.first_name, u.last_name, u.email FROM kyc k JOIN users u ON u.id = k.user_id WHERE u.deleted = 0 ORDER BY k.status = 'PENDING' DESC, k.id DESC")).map((k) => ({ id: k.id, userId: k.user_id, name: `${k.first_name} ${k.last_name}`, email: k.email, fullName: k.full_name, docType: k.doc_type, docNumber: k.doc_number, files: JSON.parse(k.files), phone: k.phone, payProvider: k.pay_provider, payAccount: k.pay_account, status: k.status, reason: k.reason, createdAt: k.created_at })),
+    kyc: (await all("SELECT k.*, u.first_name, u.last_name, u.email, u.id_status FROM kyc k JOIN users u ON u.id = k.user_id WHERE u.deleted = 0 ORDER BY k.status = 'PENDING' DESC, k.id DESC")).map((k) => ({ id: k.id, userId: k.user_id, name: `${k.first_name} ${k.last_name}`, email: k.email, fullName: k.full_name, docType: k.doc_type, docNumber: k.doc_number, files: JSON.parse(k.files), phone: k.phone, address: k.property_address, payProvider: k.pay_provider, payAccount: k.pay_account, status: k.status, reason: k.reason, createdAt: k.created_at, idStatus: k.id_status })),
+    identity: (await all("SELECT i.*, u.first_name, u.last_name, u.email, u.phone FROM identity i JOIN users u ON u.id = i.user_id WHERE u.deleted = 0 ORDER BY i.status = 'PENDING' DESC, i.id DESC LIMIT 300")).map((i) => ({ id: i.id, userId: i.user_id, name: `${i.first_name} ${i.last_name}`, email: i.email, phone: i.phone, docType: i.doc_type, docNumber: i.doc_number, files: JSON.parse(i.files), video: i.video, status: i.status, reason: i.reason, createdAt: i.created_at })),
     reviews: (await O.reviewsWhere("1 = 1")), bookings: (await B.allBookings()),
     contact: (await all("SELECT id, name, email, subject, message, created_at AS createdAt FROM contact_messages ORDER BY id DESC LIMIT 200")),
-    log: (await all("SELECT l.id, l.action, l.target, l.details, l.created_at AS createdAt, u.first_name || ' ' || u.last_name AS admin FROM admin_log l JOIN users u ON u.id = l.admin_id ORDER BY l.id DESC LIMIT 300")),
-    ...(u.role === "SUPERADMIN" && {
-      settings: Object.fromEntries((await all("SELECT key, value FROM settings")).filter((s) => keys.includes(s.key)).map((s) => [s.key, JSON.parse(s.value)])),
-      finance: { gross: (await sum("amount")), commission: (await sum("commission")), commissionRefunded: (await sum("commission_refunded")), refunded: (await sum("refunded")), netHosts: (await sum("net")), payments: (await get("SELECT COUNT(*) AS n FROM payments")).n },
-    }),
+    // Journal de toute la plateforme : voyageurs, hôtes, équipes d'hôtel et administration.
+    log: (await all("SELECT l.id, l.action, l.target, l.details, l.created_at AS createdAt, u.first_name || ' ' || u.last_name AS admin, CASE WHEN u.role = 'CLIENT' AND u.is_host = 1 THEN 'HOTE' ELSE u.role END AS role FROM admin_log l JOIN users u ON u.id = l.admin_id ORDER BY l.id DESC LIMIT 1000")),
+    transactions: await transactions(),
+    settings: Object.fromEntries((await all("SELECT key, value FROM settings")).filter((s) => keys.includes(s.key)).map((s) => [s.key, JSON.parse(s.value)])),
+    finance: { gross: (await sum("amount")), commission: (await sum("commission")), commissionRefunded: (await sum("commission_refunded")), refunded: (await sum("refunded")), netHosts: (await sum("net")), payments: (await get("SELECT COUNT(*) AS n FROM payments")).n },
   };
 }));
 const target = async (u, req) => {
   const t = (await get("SELECT * FROM users WHERE id = ? AND deleted = 0", id(req))) ?? fail(404, "Utilisateur introuvable");
-  if (t.id === u.id || t.role === "SUPERADMIN" || (t.role === "ADMIN" && u.role !== "SUPERADMIN")) fail(403, "Accès réservé");
+  if (t.id === u.id || t.role === "ADMIN") fail(403, "Accès réservé");
   return t;
 };
 app.post("/api/admin/users/:id/suspend", admin(async (u, req) => { const t = (await target(u, req)), on = req.body.suspended === true; (await update("users", t.id, { suspended: on ? 1 : 0 })); (await U.adminLog(u, on ? "Compte suspendu" : "Compte réactivé", t.email, text(req.body.reason, 300) ?? "")); }));
@@ -257,9 +351,21 @@ app.post("/api/admin/kyc/:id", admin(async (u, req) => (await tx(async () => {
   const ok = req.body.approve === true;
   const reason = ok ? null : text(req.body.reason, 300) ?? "Documents invalides ou illisibles.";
   (await update("kyc", k.id, { status: ok ? "APPROVED" : "REJECTED", reason }));
-  (await update("users", k.user_id, ok ? { kyc_status: "APPROVED", is_host: 1 } : { kyc_status: "REJECTED" }));
+  // Le dossier d'hôte contient aussi l'identité : l'accepter valide l'identité en attente.
+  (await update("users", k.user_id, ok ? { kyc_status: "APPROVED", is_host: 1, id_status: "APPROVED" } : { kyc_status: "REJECTED" }));
+  if (ok) await run("UPDATE identity SET status = 'APPROVED' WHERE user_id = ? AND status = 'PENDING'", k.user_id);
   (await U.notify(k.user_id, ok ? "Votre identité est vérifiée : vous êtes maintenant hôte !" : "Votre demande pour devenir hôte a été refusée.", {}, "/devenir-hote"));
   (await U.adminLog(u, ok ? "Hôte approuvé" : "Hôte refusé", k.full_name, reason ?? ""));
+}))));
+app.post("/api/admin/identity/:id", admin(async (u, req) => (await tx(async () => {
+  const i = (await get("SELECT * FROM identity WHERE id = ?", id(req))) ?? fail(404, "Demande introuvable");
+  if (i.status !== "PENDING") fail(409, "Demande déjà traitée");
+  const ok = req.body.approve === true, reason = ok ? null : text(req.body.reason, 300) ?? "Pièce ou vidéo illisible.";
+  await update("identity", i.id, { status: ok ? "APPROVED" : "REJECTED", reason });
+  await update("users", i.user_id, { id_status: ok ? "APPROVED" : "REJECTED" });
+  await U.notify(i.user_id, ok ? "Votre identité est vérifiée : vous pouvez réserver." : "La vérification de votre identité a échoué. Renvoyez vos pièces.", {}, "/compte?tab=profile");
+  const who = await get("SELECT email FROM users WHERE id = ?", i.user_id);
+  await U.log(u, ok ? "Identité validée" : "Identité refusée", who?.email, reason ?? "");
 }))));
 app.post("/api/admin/offers/:id/status", admin(async (u, req) => {
   const o = (await O.offerRow(req.params.id)) ?? fail(404, "Offre introuvable"), off = req.body.disabled === true;
@@ -274,12 +380,7 @@ app.delete("/api/admin/offers/:id", admin(async (u, req) => (await tx(async () =
   return { cancelled: n };
 }))));
 app.delete("/api/admin/reviews/:id", admin(async (u, req) => { (await B.deleteReview(id(req))); (await U.adminLog(u, "Avis supprimé", id(req))); }));
-app.post("/api/admin/admins", superAdmin(async (u, req) => {
-  const b = req.body;
-  (await insert("users", { first_name: text(b.firstName, 60) ?? fail(400, "Prénom et nom obligatoires"), last_name: text(b.lastName, 60) ?? fail(400, "Prénom et nom obligatoires"), email: (await emailFree(email(b.email))), password_hash: hashPassword(password(b.password)), role: "ADMIN", created_by: u.id }));
-  (await U.adminLog(u, "Administrateur créé", b.email));
-}));
-app.put("/api/admin/settings", superAdmin(async (u, req) => (await tx(async () => {
+app.put("/api/admin/settings", admin(async (u, req) => (await tx(async () => {
   const b = req.body, set = async (k, v) => (await run("UPDATE settings SET value = ? WHERE key = ?", JSON.stringify(v), k));
   for (const [k, max] of [["commission_pct", 100], ["refund_full_days", 365], ["refund_partial_days", 365], ["refund_partial_pct", 100]]) if (b[k] !== undefined) { const n = num(b[k]); need(n !== undefined && n >= 0 && n <= max, "Réglage invalide"); (await set(k, n)); }
   if (b.rates) {

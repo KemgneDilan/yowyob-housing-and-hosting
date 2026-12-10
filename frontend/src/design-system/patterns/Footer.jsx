@@ -16,10 +16,10 @@ export function Footer() {
       <Container className="grid grid-cols-2 gap-8 py-8 sm:py-12 lg:grid-cols-4">
         <div className="col-span-2 lg:col-span-1"><p className="font-display text-2xl">Housing and Hosting</p><p className="mt-3 text-sm opacity-80">{t("Hôtels, maisons et chambres d'hôtes au Cameroun, avec un seul compte.")}</p></div>
         {col("Services", PLATFORM_IDS.map((id) => [`/${id}`, PLATFORMS[id].name]))}
-        {col("Découvrir", [["/destinations", "Destinations"], ["/hotelhub/hotels", "Hôtels"], ["/devenir-hote", "Devenir hôte"]])}
-        {col("Aide", [["/hotelhub/a-propos", "À propos"], ["/hotelhub/contact", "Contact"], ["/compte", "Mon compte"]])}
+        {col("Découvrir", [["/nouveautes", "Nouveautés"], ["/tendances", "Tendances"], ["/destinations", "Destinations"]])}
+        {col("Aide", [["/a-propos", "À propos"], ["/contact", "Contact"], ["/compte", "Mon compte"]])}
       </Container>
-      <p className="border-t border-white/10 py-5 text-center text-xs opacity-70">© {new Date().getFullYear()} Housing and Hosting — Projet Réseau</p>
+      <p className="border-t border-white/10 py-5 text-center text-xs opacity-70">© {new Date().getFullYear()} Housing and Hosting</p>
     </footer>
   );
 }

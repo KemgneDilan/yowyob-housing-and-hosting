@@ -1,11 +1,16 @@
 // Règles propres à chaque service, partagées par le site et l'API.
+//   publicPrices : prix affiché sur les annonces ; sinon il n'apparaît qu'à la dernière étape.
+//   wallet : les gains de l'hôte vont dans son porte-monnaie (commission prélevée).
+//   answerHours / payHours : délai de réponse de l'hôte, puis délai de paiement du voyageur.
+//   hiddenLocation : position approximative tant que le séjour n'est pas confirmé.
 export const RULES = {
   // Hôtel : on réserve, on paie, l'hôtel accepte, puis clôture le séjour.
-  hotelhub: { firstStatus: "UNPAID", publicPrices: true, paid: true, wallet: false, answerHours: 0 },
-  // KamerStay : on paie (total ou acompte) et c'est confirmé. Les prix ne sont pas affichés en vitrine.
-  "house-renting": { firstStatus: "UNPAID", publicPrices: false, paid: true, wallet: true, answerHours: 0 },
-  // Loomdaah : échange gratuit, l'hôte a 24 h pour répondre.
-  "room-renting": { firstStatus: "PENDING", publicPrices: false, paid: false, wallet: false, answerHours: 24 },
+  hotelhub: { firstStatus: "UNPAID", publicPrices: true, paid: true, wallet: false, deposit: false, answerHours: 0, payHours: 0, hiddenLocation: false },
+  // Maisons entières : on paie (total ou acompte) et c'est confirmé. Prix montré seulement au paiement.
+  "house-renting": { firstStatus: "UNPAID", publicPrices: false, paid: true, wallet: true, deposit: true, answerHours: 0, payHours: 0, hiddenLocation: true },
+  // Chambres d'hôtes : demande, l'hôte a 24 h pour accepter, puis le voyageur a 24 h pour payer
+  // sa participation aux charges (ce n'est pas un loyer). Montant montré au récapitulatif de la demande.
+  "room-renting": { firstStatus: "PENDING", publicPrices: false, paid: true, wallet: true, deposit: false, answerHours: 24, payHours: 24, hiddenLocation: true },
 };
 export const isPlatform = (p) => typeof p === "string" && Object.hasOwn(RULES, p);
 
@@ -23,4 +28,9 @@ export const FEATURES = ["Vue mer", "Vue montagne", "Calme", "Centre-ville", "Bo
 export const PAY_METHODS = {
   hotelhub: ["ORANGE", "MTN", "CARD"],
   "house-renting": ["ORANGE", "MTN", "CARD", "CASH", "WALLET"],
+  "room-renting": ["ORANGE", "MTN", "CARD", "WALLET"],
 };
+/** Rayon (mètres) du cercle montré à la place de l'adresse exacte. */
+export const HIDDEN_RADIUS = 600;
+/** Temps de nettoyage par défaut après chaque départ (minutes). */
+export const DEFAULT_CLEANING = 60;

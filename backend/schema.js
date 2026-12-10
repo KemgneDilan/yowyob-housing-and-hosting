@@ -5,9 +5,11 @@ CREATE TABLE IF NOT EXISTS users (
   first_name TEXT NOT NULL, last_name TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE COLLATE NOCASE,
   password_hash TEXT NOT NULL,
-  role TEXT NOT NULL DEFAULT 'CLIENT',      -- CLIENT, DIRECTEUR, PDG, ADMIN, SUPERADMIN
+  role TEXT NOT NULL DEFAULT 'CLIENT',      -- CLIENT, RECEPTIONNISTE, DIRECTEUR (gérant), PDG, ADMIN
   is_host INTEGER NOT NULL DEFAULT 0,
-  kyc_status TEXT NOT NULL DEFAULT 'NONE',  -- NONE, PENDING, APPROVED, REJECTED
+  kyc_status TEXT NOT NULL DEFAULT 'NONE',  -- demande pour devenir hôte : NONE, PENDING, APPROVED, REJECTED
+  id_status TEXT NOT NULL DEFAULT 'NONE',   -- identité (CNI + vidéo) : NONE, PENDING, APPROVED, REJECTED
+  avatar TEXT,
   hotel_id TEXT, created_by INTEGER,
   phone TEXT, city TEXT, address TEXT, gender TEXT, birth_date TEXT, bio TEXT,
   interests TEXT NOT NULL DEFAULT '[]',
@@ -23,6 +25,7 @@ CREATE TABLE IF NOT EXISTS hotels (
   rating REAL NOT NULL DEFAULT 0, reviews INTEGER NOT NULL DEFAULT 0,
   reception_open TEXT NOT NULL DEFAULT '00:00', reception_close TEXT NOT NULL DEFAULT '23:59',
   cancellation_policy TEXT NOT NULL DEFAULT '', privatization_price INTEGER,
+  check_in TEXT NOT NULL DEFAULT '14:00', check_out TEXT NOT NULL DEFAULT '12:00', cleaning INTEGER NOT NULL DEFAULT 60,
   active INTEGER NOT NULL DEFAULT 1
 );
 CREATE TABLE IF NOT EXISTS offers (
@@ -39,6 +42,8 @@ CREATE TABLE IF NOT EXISTS offers (
   images TEXT NOT NULL DEFAULT '[]', video TEXT,
   amenities TEXT NOT NULL DEFAULT '[]', features TEXT NOT NULL DEFAULT '[]', extras TEXT NOT NULL DEFAULT '[]',
   valid_from TEXT, valid_to TEXT,
+  -- Heures d'arrivée et de départ ; temps de nettoyage (minutes) bloqué après chaque départ
+  check_in TEXT NOT NULL DEFAULT '14:00', check_out TEXT NOT NULL DEFAULT '12:00', cleaning INTEGER NOT NULL DEFAULT 60,
   status TEXT NOT NULL DEFAULT 'active',    -- active, inactive, disabled (par un admin), deleted
   featured INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -54,6 +59,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   arrival_time TEXT, note TEXT, attachments TEXT NOT NULL DEFAULT '[]',
   status TEXT NOT NULL,                     -- PENDING, UNPAID, PAID, CONFIRMED, COMPLETED, CANCELLED, REFUSED, EXPIRED
   expires_at TEXT, reason TEXT, refund INTEGER NOT NULL DEFAULT 0,
+  check_in TEXT, check_out TEXT, cleaning INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS i_bookings ON bookings(user_id);
@@ -94,7 +100,13 @@ CREATE TABLE IF NOT EXISTS notifications (
 CREATE TABLE IF NOT EXISTS kyc (
   id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id),
   full_name TEXT NOT NULL, doc_type TEXT NOT NULL, doc_number TEXT NOT NULL, files TEXT NOT NULL,
-  phone TEXT NOT NULL, pay_provider TEXT, pay_account TEXT,
+  phone TEXT NOT NULL, pay_provider TEXT, pay_account TEXT, property_address TEXT,
+  status TEXT NOT NULL DEFAULT 'PENDING', reason TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+-- Vérification d'identité : photo de la pièce et courte vidéo du visage
+CREATE TABLE IF NOT EXISTS identity (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id),
+  doc_type TEXT NOT NULL, doc_number TEXT NOT NULL, files TEXT NOT NULL, video TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'PENDING', reason TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE TABLE IF NOT EXISTS staff (
@@ -106,6 +118,7 @@ CREATE TABLE IF NOT EXISTS login_fails (login TEXT NOT NULL, at INTEGER NOT NULL
 CREATE INDEX IF NOT EXISTS i_fails ON login_fails(login, at);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS contact_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT, subject TEXT, message TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+-- Journal de toutes les actions de la plateforme (admin_id = la personne qui a agi)
 CREATE TABLE IF NOT EXISTS admin_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT, admin_id INTEGER NOT NULL, action TEXT NOT NULL, target TEXT, details TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -113,3 +126,12 @@ CREATE INDEX IF NOT EXISTS i_payments ON payments(booking_id);
 CREATE INDEX IF NOT EXISTS i_notif ON notifications(user_id, read);
 CREATE INDEX IF NOT EXISTS i_msg ON messages(to_id, read);
 `;
+
+// Colonnes ajoutées après la première version : ajoutées aux bases existantes au démarrage.
+export const COLUMNS = [
+  ["users", "id_status", "TEXT NOT NULL DEFAULT 'NONE'"], ["users", "avatar", "TEXT"],
+  ["hotels", "check_in", "TEXT NOT NULL DEFAULT '14:00'"], ["hotels", "check_out", "TEXT NOT NULL DEFAULT '12:00'"], ["hotels", "cleaning", "INTEGER NOT NULL DEFAULT 60"],
+  ["offers", "check_in", "TEXT NOT NULL DEFAULT '14:00'"], ["offers", "check_out", "TEXT NOT NULL DEFAULT '12:00'"], ["offers", "cleaning", "INTEGER NOT NULL DEFAULT 60"],
+  ["bookings", "check_in", "TEXT"], ["bookings", "check_out", "TEXT"], ["bookings", "cleaning", "INTEGER NOT NULL DEFAULT 0"],
+  ["kyc", "property_address", "TEXT"], ["files", "data", "BLOB"],
+];

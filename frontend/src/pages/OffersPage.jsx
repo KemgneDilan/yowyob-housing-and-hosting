@@ -10,5 +10,5 @@ export default function OffersPage() {
 }
 export function MapPage() {
   const { t } = usePrefs();
-  return <Container className="py-5 sm:py-10"><h1 className="mb-4 font-display text-2xl sm:mb-8 sm:text-4xl font-semibold text-ink">{t("Carte")}</h1><OfferExplorer mapOnly /></Container>;
+  return <Container className="py-5 sm:py-10"><h1 className="font-display text-2xl sm:text-4xl font-semibold text-ink">{t("Carte")}</h1><p className="mt-2 mb-4 max-w-2xl text-sm text-muted sm:mb-8">{t("Les logements de ce service sont mis en avant ; ceux des autres services restent visibles en plus petit. Pour protéger les hôtes, les maisons et chambres d'hôtes apparaissent dans un cercle : l'adresse exacte est donnée une fois le séjour confirmé.")}</p><OfferExplorer mapOnly /></Container>;
 }

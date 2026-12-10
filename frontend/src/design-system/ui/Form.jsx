@@ -1,5 +1,5 @@
 // Champs de formulaire génériques (libellé + contrôle + erreur).
-import { useId } from "react";
+import { useId, useState } from "react";
 import { cn } from "@shared/format.js";
 import { usePrefs } from "@/lib/prefs";
 import { api } from "@/services/api";
@@ -31,9 +31,13 @@ function FieldShell({ id, label, error, hint, children }) {
   );
 }
 
-export function Input({ label, error, hint, icon, className, id, ...rest }) {
+export function Input({ label, error, hint, icon, className, id, type, ...rest }) {
   const autoId = useId();
   const inputId = id ?? autoId;
+  const { t } = usePrefs();
+  // Mot de passe : un œil permet de l'afficher en clair pour vérifier la saisie.
+  const [shown, setShown] = useState(false);
+  const secret = type === "password";
   return (
     <FieldShell id={inputId} label={label} error={error} hint={hint}>
       <div className="relative">
@@ -46,15 +50,29 @@ export function Input({ label, error, hint, icon, className, id, ...rest }) {
         )}
         <input
           id={inputId}
+          type={secret && shown ? "text" : type}
           aria-invalid={!!error}
           className={cn(
             CONTROL,
             icon && "pl-10",
+            secret && "pr-12",
             error && "border-red-500",
             className,
           )}
           {...rest}
         />
+        {secret && (
+          <button
+            type="button"
+            onClick={() => setShown(!shown)}
+            aria-label={t(shown ? "Masquer le mot de passe" : "Afficher le mot de passe")}
+            aria-pressed={shown}
+            title={t(shown ? "Masquer le mot de passe" : "Afficher le mot de passe")}
+            className="absolute top-1/2 right-1 grid size-9 -translate-y-1/2 place-items-center rounded-control text-muted hover:bg-surface-alt hover:text-ink"
+          >
+            <Icon name={shown ? "eye-off" : "eye"} size={17} />
+          </button>
+        )}
       </div>
     </FieldShell>
   );
@@ -119,7 +137,7 @@ export function Chips({ label, options, value, onChange }) {
 }
 
 /** Envoi de fichiers, avec aperçu et suppression. */
-export function FileInput({ label, hint, value, onChange, max = 5, accept = "image/jpeg,image/png,image/webp", isPrivate }) {
+export function FileInput({ label, hint, value, onChange, max = 5, accept = "image/jpeg,image/png,image/webp", isPrivate, capture }) {
   const { t } = usePrefs();
   const [run, busy] = useAction();
   async function pick(e) {
@@ -136,7 +154,8 @@ export function FileInput({ label, hint, value, onChange, max = 5, accept = "ima
       <div className="flex flex-wrap gap-3">
         {value.map((u) => (
           <div key={u} className="relative size-24 overflow-hidden rounded-control border border-line bg-surface-alt">
-            {accept.startsWith("video") ? <video src={u} className="h-full w-full object-cover" /> : <img src={u} alt="" className="h-full w-full object-cover" />}
+            <Icon name="file" size={28} className="absolute inset-0 m-auto text-muted" />
+            {accept.startsWith("video") ? <video src={u} className="relative h-full w-full object-cover" /> : <img src={u} alt="" className="relative h-full w-full object-cover" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />}
             <button type="button" aria-label={t("Supprimer")} onClick={() => onChange(value.filter((x) => x !== u))} className="absolute top-1 right-1 grid size-6 place-items-center rounded-full bg-black/60 text-white"><Icon name="x" size={14} /></button>
           </div>
         ))}
@@ -144,7 +163,7 @@ export function FileInput({ label, hint, value, onChange, max = 5, accept = "ima
           <label className="grid size-24 cursor-pointer place-items-center rounded-control border-2 border-dashed border-line text-muted hover:border-primary">
             <Icon name={busy ? "loader" : "upload"} className={busy ? "animate-spin" : ""} />
             <span className="sr-only">{label ?? t("Ajouter un fichier")}</span>
-            <input type="file" className="sr-only" accept={accept} multiple={max > 1} disabled={busy} onChange={pick} />
+            <input type="file" className="sr-only" accept={accept} capture={capture} multiple={max > 1} disabled={busy} onChange={pick} />
           </label>
         )}
       </div>

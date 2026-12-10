@@ -1,7 +1,7 @@
 // Accès à la base. Sur ton PC : un fichier SQLite. En ligne : Turso (même langage SQL).
 import { AsyncLocalStorage } from "node:async_hooks";
-import { SCHEMA } from "./schema.js";
-import { seed } from "./seed.js";
+import { COLUMNS, SCHEMA } from "./schema.js";
+import { HOTEL_COORDS, SHARE, seed } from "./seed.js";
 
 const ONLINE = process.env.DATABASE_URL || process.env.TURSO_DATABASE_URL;
 if (!ONLINE && process.env.VERCEL) throw new Error("DATABASE_URL manquant : la base en ligne n'est pas configurée");
@@ -81,10 +81,35 @@ export async function update(table, id, row) {
   if (k.length) await base.exec(`UPDATE ${table} SET ${k.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`, [...Object.values(row), id]);
 }
 
+/** Met une base existante à jour : nouvelles tables, nouvelles colonnes, anciens rôles. */
+async function migrate() {
+  await base.script(SCHEMA);
+  const added = [];
+  for (const [table, col, def] of COLUMNS) {
+    if ((await all(`PRAGMA table_info(${table})`)).some((c) => c.name === col)) continue;
+    await run(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+    added.push(col);
+  }
+  // Un seul rôle d'administration : l'ancien super-administrateur devient administrateur.
+  await run("UPDATE users SET role = 'ADMIN' WHERE role = 'SUPERADMIN'");
+  // Les hôtes déjà vérifiés n'ont pas à refaire contrôler leur identité.
+  if (added.includes("id_status")) {
+    await run("UPDATE users SET id_status = 'APPROVED' WHERE kyc_status = 'APPROVED' OR role <> 'CLIENT' OR email = 'demo@housing.cm'");
+    // Données d'exemple : chaque hôtel à sa vraie adresse, et une participation aux charges pour les chambres d'hôtes.
+    for (const [id, [lat, lng]] of Object.entries(HOTEL_COORDS)) {
+      await run("UPDATE hotels SET lat = ?, lng = ? WHERE id = ?", lat, lng, id);
+      await run("UPDATE offers SET lat = ?, lng = ? WHERE hotel_id = ?", lat, lng, id);
+    }
+    for (const [i, p] of SHARE.entries()) await run("UPDATE offers SET price = ? WHERE platform = 'room-renting' AND kind <> 'house' AND price = 0 AND id LIKE 'rr-l%' AND CAST(SUBSTR(id, 5) AS INTEGER) % ? = ?", p, SHARE.length, i);
+    await run("UPDATE offers SET price = 6000 + 1000 * capacity WHERE platform = 'room-renting' AND parent_id IS NOT NULL AND price = 0");
+  }
+}
+let migrating = null;
+/** La mise à jour n'est faite qu'une fois par démarrage (en ligne : au premier appel). */
+export const ready = () => (migrating ??= migrate().catch((e) => { migrating = null; throw e; }));
 /** Crée les tables et les données d'exemple si la base est vide. */
 export async function setup() {
-  await base.script(SCHEMA);
-  if (!(await all("PRAGMA table_info(files)")).some((c) => c.name === "data")) await run("ALTER TABLE files ADD COLUMN data BLOB");
+  await ready();
   if (!(await get("SELECT 1 AS x FROM users LIMIT 1"))) await tx(() => seed({ insert }));
 }
 if (!ONLINE) await setup();

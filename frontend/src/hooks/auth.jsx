@@ -1,4 +1,4 @@
-// Compte unique pour les trois services (SSO), favoris, notifications et mode hôte.
+// Compte unique pour les trois services (SSO), favoris et notifications.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/services/api";
 import { usePrefs } from "@/lib/prefs";
@@ -15,7 +15,6 @@ export function AuthProvider({ children }) {
   const [gate, setGate] = useState(null);
   const [favorites, setFavorites] = useState(() => new Set());
   const [notifications, setNotifications] = useState(EMPTY);
-  const [hostMode, setHostMode] = useState(false);
   const pending = useRef(null);
   const channel = useRef(null);
 
@@ -37,7 +36,6 @@ export function AuthProvider({ children }) {
   const id = user?.id;
   const loadNotifications = useCallback(() => api.get("/notifications").then(setNotifications).catch(() => {}), []);
   useEffect(() => {
-    setHostMode(false);
     if (!id) { setFavorites(new Set()); setNotifications(EMPTY); return undefined; }
     api.get("/favorites").then((r) => setFavorites(new Set(r.items.map((o) => o.id)))).catch(() => {});
     loadNotifications();
@@ -64,9 +62,8 @@ export function AuthProvider({ children }) {
 
   const value = useMemo(() => ({
     user, ready, login, register, logout, updateProfile, refresh, requireAuth, favorites, toggleFavorite, notifications, loadNotifications,
-    hostMode: hostMode && !!user?.isHost, setHostMode,
-    isManager: !!user && (user.isHost || user.role === "PDG" || user.role === "DIRECTEUR"), isAdmin: !!user && (user.role === "ADMIN" || user.role === "SUPERADMIN"),
-  }), [user, ready, login, register, logout, updateProfile, refresh, requireAuth, favorites, toggleFavorite, notifications, loadNotifications, hostMode]);
+    isManager: !!user && (user.isHost || ["PDG", "DIRECTEUR", "RECEPTIONNISTE"].includes(user.role)), isAdmin: user?.role === "ADMIN",
+  }), [user, ready, login, register, logout, updateProfile, refresh, requireAuth, favorites, toggleFavorite, notifications, loadNotifications]);
   return (
     <Ctx.Provider value={value}>
       {children}

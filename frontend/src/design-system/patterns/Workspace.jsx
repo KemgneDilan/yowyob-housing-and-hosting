@@ -7,7 +7,7 @@ import { Icon } from "@/design-system/ui/Icon";
 import { Sheet } from "@/design-system/ui/Menu";
 
 /** groups : [[titre, [[id, libellé, icône, compteur]…]]…] */
-export function Workspace({ title, subtitle, groups, value, onChange, action, children }) {
+export function Workspace({ title, lead, subtitle, groups, value, onChange, action, children }) {
   const { t } = usePrefs();
   const [open, setOpen] = useState(false);
   const clean = groups.map(([g, items]) => [g, items.filter(Boolean)]).filter(([, items]) => items.length);
@@ -30,7 +30,7 @@ export function Workspace({ title, subtitle, groups, value, onChange, action, ch
   );
   return (
     <Container className="py-5 lg:py-8">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3 lg:mb-8"><div className="min-w-0"><h1 className="font-display text-2xl font-semibold text-ink sm:text-3xl lg:text-4xl">{title}</h1>{subtitle && <div className="mt-1 text-sm text-muted">{subtitle}</div>}</div>{action}</div>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3 lg:mb-8"><div className="flex min-w-0 items-center gap-3">{lead}<div className="min-w-0"><h1 className="font-display text-2xl font-semibold text-ink sm:text-3xl lg:text-4xl">{title}</h1>{subtitle && <div className="mt-1 text-sm text-muted">{subtitle}</div>}</div></div>{action}</div>
       <div className="grid gap-5 lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-8">
         <aside className="hidden lg:block"><div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto">{list}</div></aside>
         <button type="button" onClick={() => setOpen(true)} aria-label={`${t("Changer de rubrique")} : ${t(current[1])}`} className="sticky top-[4.5rem] z-30 flex min-h-12 items-center gap-3 rounded-control border border-line bg-card px-4 text-left text-ink shadow-sm lg:hidden">

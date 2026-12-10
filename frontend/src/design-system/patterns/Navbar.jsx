@@ -13,6 +13,8 @@ import { Button } from "@/design-system/ui/Button";
 import { Icon } from "@/design-system/ui/Icon";
 import { Dropdown, Segmented, Sheet } from "@/design-system/ui/Menu";
 import { useToast } from "@/design-system/ui/Toast";
+import { Avatar } from "@/design-system/ui/Avatar";
+import { dashboardOf } from "@/lib/safe-redirect";
 
 const row = "flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-2 text-left text-sm text-ink hover:bg-surface-alt";
 const Group = ({ title, children }) => <div className="py-2 first:pt-0"><p className="px-3 pb-1 text-xs font-semibold text-muted">{title}</p>{children}</div>;
@@ -29,8 +31,8 @@ function useLinks() {
       ? [[`${base}/offres`, "Explorer", "search"], platform.id === "hotelhub" && [`${base}/hotels`, "Hôtels", "hotel"], [`${base}/carte`, "Carte", "map"]].filter(Boolean)
       : [["/destinations", "Destinations", "compass"]],
     infos: platform ? [[`${base}/services`, "Services", "concierge"], [`${base}/a-propos`, "À propos", "file"], [`${base}/contact`, "Contact", "mail"]] : [],
-    mine: user ? [client && ["/compte", "Mes réservations", "calendar"], client && ["/compte?tab=favorites", "Favoris", "heart"], ["/compte?tab=messages", "Messages", "message"], client && ["/compte?tab=wallet", "Porte-monnaie", "wallet"], ["/compte?tab=profile", "Profil et réglages", "user"]].filter(Boolean) : [],
-    work: user ? [isManager && ["/gestion", "Espace gestion", "settings"], isAdmin && ["/admin", "Administration", "shield"], client && !user.isHost && ["/devenir-hote", "Devenir hôte", "house"]].filter(Boolean) : [],
+    // Le menu du profil ne répète pas la barre latérale de chaque espace : il mène seulement aux espaces.
+    spaces: user ? [isAdmin && ["/admin", "Administration", "shield"], isManager && ["/gestion", "Espace gestion", "settings"], ["/compte", client ? "Mon compte voyageur" : "Messages et profil", "user"], client && !user.isHost && ["/devenir-hote", "Devenir hôte", "house"]].filter(Boolean) : [],
   };
 }
 function Services() {
@@ -48,6 +50,11 @@ function Services() {
       ))}
     </>
   );
+}
+/** Langue, devise et thème, visibles sans ouvrir le menu. */
+function SettingsSummary() {
+  const { lang, currency, dark } = usePrefs();
+  return <><Icon name="globe" size={17} /><span className="text-xs font-semibold">{lang.toUpperCase()}</span><span className="h-4 w-px bg-line" /><span className="text-xs font-semibold">{CURRENCIES.find(([c]) => c === currency)[1]}</span><span className="h-4 w-px bg-line" /><Icon name={dark ? "moon" : "sun"} size={16} /></>;
 }
 function Settings() {
   const { t, lang, setLang, dark, setDark, currency, setCurrency } = usePrefs();
@@ -70,19 +77,21 @@ const Count = ({ n, className }) => n > 0 ? <span className={cn("min-w-4 rounded
 
 export function Navbar() {
   const platform = usePlatform();
-  const { t, lang, currency } = usePrefs();
-  const { user, logout, hostMode, setHostMode, notifications, loadNotifications } = useAuth();
+  const { t } = usePrefs();
+  const { user, logout, notifications, loadNotifications } = useAuth();
   const { pathname, search } = useLocation();
   const notify = useToast();
   const links = useLinks();
   const [panel, setPanel] = useState(null);
   useEffect(() => setPanel(null), [pathname, search]);
-  const loginHref = `/connexion?next=${encodeURIComponent(pathname + search)}`;
+  // Depuis une page d'accueil, inutile d'y revenir : la connexion mène au tableau de bord.
+  const home = pathname === "/" || PLATFORM_IDS.some((id) => pathname === `/${id}`);
+  const loginHref = home ? "/connexion" : `/connexion?next=${encodeURIComponent(pathname + search)}`;
   const onLogout = async () => { setPanel(null); await logout(); notify(t("Vous êtes déconnecté de tous les services."), "info"); };
   const seen = () => { if (notifications.unread) api.post("/notifications/read").then(loadNotifications).catch(() => {}); };
   const nav = ({ isActive }) => cn("inline-flex h-10 items-center rounded-control px-3 text-sm whitespace-nowrap", isActive ? "bg-surface-alt font-semibold text-primary" : "text-ink hover:bg-surface-alt");
-  const item = ([h, l, i]) => <Link key={h} to={h} className={row}><Icon name={i} className="text-muted" /><span className="flex-1">{t(l)}</span>{l === "Messages" && <Count n={notifications.unreadMessages} />}</Link>;
-  const modeSwitch = user?.isHost && <button type="button" role="switch" aria-checked={hostMode} onClick={() => setHostMode(!hostMode)} className={row}><Icon name="repeat" className="text-muted" /><span className="flex-1">{t("Mode hôte")}</span><span className={cn("flex h-6 w-10 items-center rounded-full p-0.5", hostMode ? "justify-end bg-primary" : "justify-start bg-line")}><span className="size-5 rounded-full bg-white" /></span></button>;
+  const item = ([h, l, i]) => <Link key={h} to={h} className={row}><Icon name={i} className="text-muted" /><span className="flex-1">{t(l)}</span>{h === "/compte" && <Count n={notifications.unreadMessages} />}</Link>;
+  const who = user && <div className="flex items-center gap-3 px-3 pb-3"><Avatar src={user.avatar} name={user.firstName} /><span className="min-w-0"><span className="block truncate font-semibold text-ink">{user.firstName} {user.lastName}</span><span className="block truncate text-xs text-muted">{t(user.role === "CLIENT" && user.isHost ? "HOTE" : user.role)}</span></span></div>;
   const bell = <><Icon name="bell" /><Count n={notifications.unread} className="absolute top-1 right-1" /></>;
   const brand = <><span className="grid size-9 shrink-0 place-items-center rounded-control bg-primary text-on-primary"><Icon name={platform?.logo ?? "grid"} /></span><span className="truncate font-display text-base font-semibold sm:text-lg text-ink">{platform?.name ?? "Housing and Hosting"}</span></>;
   return (
@@ -97,14 +106,15 @@ export function Navbar() {
           {links.infos.length > 0 && <Dropdown button={<>{t("En savoir plus")}<Icon name="chevron-down" size={14} /></>} panelClass="left-0 w-52">{links.infos.map(item)}</Dropdown>}
         </nav>
         <div className="ml-auto flex items-center gap-1">
-          <div className="hidden lg:block"><Dropdown label={t("Langue, devise et apparence")} button={<><Icon name="globe" /><span className="text-xs font-medium">{lang.toUpperCase()} · {CURRENCIES.find(([c]) => c === currency)[1]}</span></>} panelClass="right-0 w-80"><Settings /></Dropdown></div>
+          <div className="hidden lg:block"><Dropdown label={t("Langue, devise et apparence")} buttonClass="gap-1.5 border border-line" button={<SettingsSummary />} panelClass="right-0 w-80"><Settings /></Dropdown></div>
           {user && <div className="hidden lg:block"><Dropdown label={t("Notifications")} buttonClass="relative w-10 justify-center px-0" button={bell} onOpen={seen} panelClass="right-0 max-h-[70vh] w-80 overflow-y-auto">{(close) => <NotificationList close={close} />}</Dropdown></div>}
+          <button type="button" aria-label={t("Langue, devise et apparence")} onClick={() => setPanel("settings")} className="hidden h-10 items-center gap-1.5 rounded-control border border-line px-2.5 text-ink sm:inline-flex lg:hidden"><SettingsSummary /></button>
           {user && <button type="button" aria-label={t("Notifications")} onClick={() => { setPanel("notifications"); seen(); }} className="relative grid size-11 place-items-center rounded-full text-ink lg:hidden">{bell}</button>}
           <div className="hidden lg:block">
             {user ? (
-              <Dropdown label={t("Mon compte")} buttonClass="rounded-full border border-line py-1 pl-1.5" button={<><span className="relative grid size-7 place-items-center rounded-full bg-primary text-xs font-semibold text-on-primary">{user.firstName[0]}<Count n={notifications.unreadMessages} className="absolute -top-1.5 -right-2" /></span>{user.firstName}<Icon name="chevron-down" size={14} /></>} panelClass="right-0 w-64 divide-y divide-line">
-                <Group title={t("Mon compte")}>{links.mine.map(item)}</Group>
-                {(links.work.length > 0 || modeSwitch) && <Group title={t("Espace professionnel")}>{links.work.map(item)}{modeSwitch}</Group>}
+              <Dropdown label={t("Mon compte")} buttonClass="rounded-full border border-line py-1 pl-1.5" button={<><span className="relative"><Avatar src={user.avatar} name={user.firstName} size="size-7" className="text-xs" /><Count n={notifications.unreadMessages} className="absolute -top-1.5 -right-2" /></span>{user.firstName}<Icon name="chevron-down" size={14} /></>} panelClass="right-0 w-72 divide-y divide-line">
+                <div className="pt-1">{who}</div>
+                <div className="py-2">{links.spaces.map(item)}</div>
                 <div className="pt-2"><button type="button" onClick={onLogout} className={row}><Icon name="logout" className="text-muted" />{t("Se déconnecter")}</button></div>
               </Dropdown>
             ) : <Button href={loginHref} size="sm" icon="user">{t("Se connecter")}</Button>}
@@ -113,11 +123,11 @@ export function Navbar() {
         </div>
       </div>
       <Sheet open={panel === "services"} onClose={() => setPanel(null)} title={t("Nos services")}><Services /></Sheet>
+      <Sheet open={panel === "settings"} onClose={() => setPanel(null)} title={t("Réglages d'affichage")}><Settings /></Sheet>
       <Sheet open={panel === "notifications"} onClose={() => setPanel(null)} title={t("Notifications")}><NotificationList close={() => setPanel(null)} /></Sheet>
       <Sheet open={panel === "menu"} onClose={() => setPanel(null)} title={user ? t("Bonjour {name}", { name: user.firstName }) : "Menu"} side="right" footer={user ? <Button block variant="outline" icon="logout" onClick={onLogout}>{t("Se déconnecter")}</Button> : <Button block href={loginHref} icon="user">{t("Se connecter")}</Button>}>
         <div className="-mx-3 divide-y divide-line">
-          {links.mine.length > 0 && <Group title={t("Mon compte")}>{links.mine.map(item)}</Group>}
-          {(links.work.length > 0 || modeSwitch) && <Group title={t("Espace professionnel")}>{links.work.map(item)}{modeSwitch}</Group>}
+          {user && <div className="py-2 first:pt-0">{who}{links.spaces.map(item)}</div>}
           <Group title={platform?.name ?? t("Découvrir")}>{[...links.explore, ...links.infos].map(item)}</Group>
           <Group title={t("Réglages d'affichage")}><Settings /></Group>
         </div>
@@ -129,11 +139,12 @@ export function Navbar() {
 /** Barre du bas (téléphone et tablette) : les actions les plus utilisées sous le pouce. */
 export function BottomNav() {
   const { t } = usePrefs();
-  const { user, isManager, isAdmin, notifications } = useAuth();
+  const { user, notifications } = useAuth();
   const { base } = useLinks();
   const { pathname, search } = useLocation();
   const tab = pathname === "/compte" ? new URLSearchParams(search).get("tab") ?? "" : null;
-  const pro = isAdmin ? ["/admin", "Admin", "shield", pathname === "/admin"] : isManager ? ["/gestion", "Gestion", "settings", pathname.startsWith("/gestion")] : null;
+  const space = user && dashboardOf(user);
+  const pro = space === "/admin" ? ["/admin", "Admin", "shield", pathname === "/admin"] : space === "/gestion" ? ["/gestion", "Gestion", "settings", pathname.startsWith("/gestion")] : null;
   const items = [
     [base ?? "/", "Accueil", "house", pathname === (base ?? "/")],
     base ? [`${base}/offres`, "Explorer", "search", pathname.startsWith(`${base}/offres`)] : ["/destinations", "Explorer", "search", pathname === "/destinations"],

@@ -1,11 +1,11 @@
 import { Navigate, useSearchParams } from "react-router-dom";
 import { usePrefs } from "@/lib/prefs";
 import { useAuth } from "@/hooks/auth";
-import { safeNext } from "@/lib/safe-redirect";
+import { dashboardOf, safeNext } from "@/lib/safe-redirect";
 import { PageShell } from "@/design-system/patterns/PageShell";
 import { PLATFORMS, PLATFORM_IDS } from "@/config/platforms";
 import { AuthForm } from "@/design-system/patterns/AuthForm";
-import { Card, Container } from "@/design-system/ui/primitives";
+import { Alert, Card, Container } from "@/design-system/ui/primitives";
 import { Icon } from "@/design-system/ui/Icon";
 import { ThemeScope } from "@/theme/ThemeScope";
 
@@ -14,8 +14,10 @@ export default function LoginPage() {
   const [sp] = useSearchParams();
   const { user, ready } = useAuth();
   const mode = sp.get("mode") === "register" ? "register" : "login";
-  // Déjà connecté (sur n'importe quel service) : inutile de se reconnecter.
-  if (user) return <Navigate to={safeNext(sp.get("next"))} replace />;
+  // Connecté : retour à la page qui a demandé la connexion, sinon au tableau de bord du compte.
+  if (user) return <Navigate to={safeNext(sp.get("next"), dashboardOf(user))} replace />;
+  const next = sp.get("next") ?? "";
+  const reason = /\/(offres|hotels)\//.test(next) ? "Connectez-vous pour voir les détails de ce logement : vous y reviendrez juste après." : next ? "Connectez-vous pour continuer : vous reviendrez ensuite à la page demandée." : null;
   if (!ready) return null;
   return (
     <PageShell>
@@ -43,6 +45,7 @@ export default function LoginPage() {
         </ul>
       </div>
       <Card className="mx-auto w-full max-w-md p-6 sm:p-8">
+        {reason && <div className="mb-5"><Alert tone="info">{t(reason)}</Alert></div>}
         <AuthForm
           initialMode={mode}
           onSuccess={() => {}}

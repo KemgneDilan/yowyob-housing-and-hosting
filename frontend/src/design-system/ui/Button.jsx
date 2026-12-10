@@ -9,6 +9,7 @@ const VARIANTS = {
     "border border-primary text-primary hover:bg-primary hover:text-on-primary",
   ghost: "text-ink hover:bg-surface-alt",
   light: "bg-white/95 text-ink hover:bg-white",
+  danger: "bg-red-600 text-white hover:bg-red-700",
 };
 
 const SIZES = {

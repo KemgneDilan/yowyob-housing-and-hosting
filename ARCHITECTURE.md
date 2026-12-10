@@ -6,7 +6,7 @@ Plateforme unifiée regroupant trois services de logement :
 |---|---|---|---|
 | **HotelHub** | Réservation de chambres d'hôtel | projet `hotelhub/` (violet / or, Playfair Display) | nuit |
 | **House Renting** | Location de maisons entières | projet `room-renting/` — KamerStay (forêt / or / ivoire, Cormorant Garamond) | nuit |
-| **Room Renting** | Chambres et maisons d'hôtes | projet `house-renting/` — Loomdaah (bleu ciel, Outfit) | gratuit |
+| **Room Renting** | Chambres et maisons d'hôtes | projet `house-renting/` — Loomdaah (bleu ciel, Outfit) | nuit (participation aux charges) |
 
 > Les identités visuelles sont affectées par configuration (`frontend/src/config/platforms.js`) :
 > échanger deux identités se fait en modifiant le bloc `theme` des plateformes, sans toucher aux composants.
@@ -91,9 +91,11 @@ Navigateur                       API Express                                  Ba
   `SameSite=Lax` bloque les requêtes POST intersites (CSRF) ; `Secure` est activé en production.
 - **Côté client** : un seul `AuthProvider` monté à la racine, au-dessus de la landing et des 3 services.
   Changer de service ne le démonte jamais. Au démarrage, il demande l'utilisateur courant à l'API (`/api/auth/me`). `BroadcastChannel` propage connexion et déconnexion aux autres onglets.
-- **Accès libre jusqu'à la souscription** : aucune page n'exige de compte, sauf `/compte`.
-  Le `BookingWidget` appelle `requireAuth(action)` : si l'utilisateur n'est pas connecté, une fenêtre
-  de connexion ou d'inscription s'ouvre, puis **la réservation reprend automatiquement**.
+- **Vitrines libres, détails réservés aux membres** : accueils, listes, carte et pages d'information sont publics.
+  Ouvrir le détail d'un logement ou d'un hôtel demande d'être connecté : la page de connexion ramène ensuite
+  exactement à la page demandée (`?next=`). Sans `next`, chacun arrive sur son tableau de bord (`dashboardOf`).
+- **Identité vérifiée avant la première réservation** : pièce d'identité et vidéo du visage, validées par
+  l'administrateur (`users.id_status`). Pour devenir hôte, on ajoute un justificatif que le logement est à sa disposition.
 - **Mots de passe** : `scrypt` avec un sel aléatoire de 16 octets. Les redirections `?next=` n'acceptent que des chemins internes.
 
 **Évolution si les services sont un jour séparés en sous-domaines** (`hotelhub.hh.cm`, `rooms.hh.cm`) :
@@ -140,14 +142,19 @@ optionnels `stars` / `bedrooms` / `surface`), `bookings` (référencent `offer_i
 
 **Règles par service** (`shared/price-units.js`)
 
-| Service | Étapes d'une réservation | Prix en vitrine |
-|---|---|---|
-| HotelHub | à payer → payée → acceptée par l'hôtel → terminée | oui |
-| House Renting | à payer (total ou acompte de 50 %) → confirmée → terminée | non, seulement au paiement |
-| Room Renting | demande → réponse de l'hôte sous 24 h → terminée | aucun : échange gratuit |
+| Service | Étapes d'une réservation | Prix en vitrine | Position |
+|---|---|---|---|
+| HotelHub | à payer → payée → acceptée par l'hôtel → terminée | oui | exacte |
+| House Renting | à payer (total ou acompte de 50 %) → confirmée → terminée | non, seulement au paiement | cercle de 600 m jusqu'à la confirmation |
+| Room Renting | demande (montant vu au récapitulatif) → l'hôte accepte sous 24 h → le voyageur paie sous 24 h → confirmée → terminée | non : participation aux charges, pas un loyer | cercle de 600 m jusqu'à la confirmation |
 
-Le montant est toujours recalculé par l'API. Un logement ne peut pas être réservé deux fois aux mêmes dates ;
-une maison entière ou un hôtel privatisé bloque toutes ses chambres.
+Le montant est toujours recalculé par l'API. Un logement ne peut pas être réservé deux fois sur des périodes qui se chevauchent ;
+une maison entière ou un hôtel privatisé bloque toutes ses chambres. Chaque séjour occupe le logement de l'heure d'arrivée
+à l'heure de départ **plus le temps de nettoyage** (60 min par défaut, réglé par l'hôte ou le gérant) : `shared/pricing.js` → `overlaps`.
+
+**Rôles** : voyageur (et hôte une fois vérifié), réceptionniste (réservations de son hôtel), gérant (`DIRECTEUR` : tout sur
+son hôtel, crée les réceptionnistes), PDG (ses hôtels, crée les gérants), administrateur (un seul rôle, tous les droits).
+Toutes les actions sont inscrites au journal (`admin_log`), consultable par l'administrateur avec toutes les transactions.
 
 ## 7. Plan de développement
 
@@ -160,7 +167,7 @@ une maison entière ou un hôtel privatisé bloque toutes ses chambres.
 | 4. Sous-plateformes | `/:platform` : accueil, exploration, détail, réservation | 3 services fonctionnels | ✅ |
 | 5. Landing et compte | vitrines, « Mes réservations » multi-services | parcours complet | ✅ |
 | 6. Production | PostgreSQL, paiement (Mobile Money / carte), e-mails de confirmation | mise en ligne | à faire |
-| 7. Espaces pros | hôte, directeur, PDG, admin, super-admin | 5 espaces | ✅ |
+| 7. Espaces pros | hôte, réceptionniste, gérant, PDG, administrateur | 5 espaces | ✅ |
 | 8. Qualité | tests unitaires (pricing, auth), tests E2E (Playwright), accessibilité, CI | pipeline CI | à faire |
 
 ## 8. Défis techniques et solutions

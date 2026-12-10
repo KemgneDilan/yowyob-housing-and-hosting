@@ -2,10 +2,12 @@
 // (sérialisable), le composant <Icon> les résout.
 import {
   ArrowRight, BadgeCheck, Bath, Bed, BedDouble, CalendarDays, Check, ChevronDown, Compass, ConciergeBell, FileCheck, Heart, Hotel, House, Key, LayoutGrid, LogIn, LogOut, Mail, MapPin, Maximize, Menu, Search, Shield, SlidersHorizontal, Sparkles, Star, User, Users, Utensils, Wifi, X, Zap, AlertCircle, Loader2, Lock, Repeat, Bell, Moon, Sun, Globe, Coins, MessageSquare, Wallet, Send, Trash2, Pencil, Plus, BarChart3, Building2, Settings, Upload, Clock, Download, Phone, Map, ChevronLeft, ChevronRight, Share2, Crown, Eye, CreditCard, Smartphone, Banknote, FileText,
+  EyeOff, Video, Camera, IdCard, TrendingUp, Receipt, TriangleAlert, Info, Navigation, History, ImagePlus, CircleCheck, HandHeart, Hourglass, SprayCan, Newspaper, CircleX, RotateCcw, Quote, HeartHandshake, KeyRound, ArrowLeft, Landmark,
 } from "lucide-react";
 
 const ICONS = {
   "bell": Bell, "moon": Moon, "sun": Sun, "globe": Globe, "coins": Coins, "message": MessageSquare, "wallet": Wallet, "send": Send, "trash": Trash2, "edit": Pencil, "plus": Plus, "chart": BarChart3, "building": Building2, "settings": Settings, "upload": Upload, "clock": Clock, "download": Download, "phone": Phone, "map": Map, "left": ChevronLeft, "right": ChevronRight, "share": Share2, "crown": Crown, "eye": Eye, "credit-card": CreditCard, "smartphone": Smartphone, "banknote": Banknote, "file": FileText,
+  "eye-off": EyeOff, video: Video, camera: Camera, "id-card": IdCard, trending: TrendingUp, receipt: Receipt, warning: TriangleAlert, info: Info, navigation: Navigation, history: History, "image-plus": ImagePlus, "circle-check": CircleCheck, "hand-heart": HandHeart, hourglass: Hourglass, cleaning: SprayCan, news: Newspaper, "circle-x": CircleX, undo: RotateCcw, quote: Quote, handshake: HeartHandshake, "key-round": KeyRound, back: ArrowLeft, landmark: Landmark,
   "arrow-right": ArrowRight,
   "badge-check": BadgeCheck,
   bath: Bath,

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, query } from "@/services/api";
 import { addDays, toISODate } from "@shared/format.js";
 import { usePrefs } from "@/lib/prefs";
@@ -42,14 +42,17 @@ export function HotelPage() {
   const { id } = useParams();
   const p = useRequiredPlatform();
   const { t } = usePrefs();
-  const { user, requireAuth } = useAuth();
+  const { user, ready, requireAuth } = useAuth();
   const navigate = useNavigate();
+  const { pathname, search } = useLocation();
   const [sp, setSp] = useSearchParams();
   const from = sp.get("from") ?? "", to = sp.get("to") ?? "";
-  const { data, error } = useAsync(() => api.get(`/hotels/${id}`, { from, to }), `${id}:${from}:${to}`);
+  const { data, error } = useAsync(() => api.get(`/hotels/${id}`, { from, to }), `${id}:${from}:${to}`, !!user);
   const [chat, setChat] = useState(false);
   const [priv, setPriv] = useState(false);
   const [freeOnly, setFreeOnly] = useState(false);
+  // Comme pour les logements : le détail d'un hôtel demande d'être connecté.
+  if (ready && !user) return <Navigate to={`/connexion?next=${encodeURIComponent(pathname + search)}`} replace />;
   if (p.id !== "hotelhub" || error?.status === 404) return <NotFound />;
   if (error) return <Container className="py-12"><Alert>{t(error.message)}</Alert></Container>;
   if (!data) return <Container className="py-12"><Skeleton className="aspect-[16/7]" /></Container>;
@@ -59,7 +62,7 @@ export function HotelPage() {
   return (
     <Container className="py-4 sm:py-8">
       <h1 className="font-display text-2xl font-semibold text-ink sm:text-4xl lg:text-5xl">{h.name}</h1>
-      <p className="mt-2 mb-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted"><Rating value={h.rating} reviews={h.reviews} /><span className="inline-flex items-center gap-1"><Icon name="pin" size={15} />{h.address}</span><span className="inline-flex items-center gap-1"><Icon name="clock" size={15} />{t("Réception ouverte de {a} à {b}", { a: h.receptionOpen, b: h.receptionClose })}</span></p>
+      <p className="mt-2 mb-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted"><Rating value={h.rating} reviews={h.reviews} /><span className="inline-flex items-center gap-1"><Icon name="pin" size={15} />{h.address}</span><span className="inline-flex items-center gap-1"><Icon name="clock" size={15} />{t("Réception ouverte de {a} à {b}", { a: h.receptionOpen, b: h.receptionClose })}</span><span className="inline-flex items-center gap-1"><Icon name="key-round" size={15} />{t("Arrivée dès {a}, départ avant {b}", { a: h.checkIn, b: h.checkOut })}</span></p>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="grid min-w-0 gap-8">
           <Gallery images={h.images} alt={h.name} />
@@ -82,7 +85,7 @@ export function HotelPage() {
           <Button block icon="message" onClick={() => manager && requireAuth((u) => (u.id === manager.id ? navigate("/gestion") : setChat(true)))}>{t("Contacter l'hôtel")}</Button>
           {h.privatizationPrice && <Card className="p-5"><p className="flex items-center gap-2 font-display text-xl text-ink"><Icon name="crown" className="text-accent" />{t("Privatiser l'hôtel")}</p><p className="mt-2 text-sm text-muted">{t("Tout l'établissement pour vous : mariage, séminaire, séjour de groupe.")}</p><p className="my-3"><Price amount={h.privatizationPrice} unit={t("nuit")} /></p><Button block variant="accent" disabled={!canPrivatize} onClick={() => setPriv(true)}>{t(canPrivatize ? "Privatiser l'hôtel" : from && to ? "Indisponible à ces dates" : "Choisissez d'abord vos dates")}</Button></Card>}
           <Card className="p-5 text-sm text-ink"><p className="font-semibold">{t("Annulation")}</p><p className="mt-1 text-muted">{h.cancellationPolicy}</p>{h.phone && <p className="mt-3">{h.phone}</p>}{h.email && <p>{h.email}</p>}</Card>
-          <MapView points={[{ id: h.id, lat: h.lat, lng: h.lng, label: h.name }]} />
+          <MapView className="h-80" points={[{ id: h.id, lat: h.lat, lng: h.lng, label: h.name }]} />
         </aside>
       </div>
       <Modal open={chat && !!user} onClose={() => setChat(false)} title={h.name}>{manager && <Conversation contactId={manager.id} />}</Modal>

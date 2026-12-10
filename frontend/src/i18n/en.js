@@ -671,7 +671,6 @@ Réservez toute la maison ou seulement les chambres voulues.|Book the whole hous
 Réservez votre séjour|Book your stay
 Résidence sécurisée|Secure residence
 Rôle|Role
-SUPERADMIN|Super administrator
 Salle de bains privée|Private bathroom
 Salon commun|Shared lounge
 Salon de partage|Sharing lounge
@@ -919,5 +918,403 @@ pêche|fishing
 Écrivez à un hôte ou à un hôtel depuis sa page.|Write to a host or hotel from their page.
 Équipements|Amenities
 à régler sur place|to pay on site
+RECEPTIONNISTE|Receptionist
+Accueil chez l'habitant|Homestay
+Accueil offert|Hosted free of charge
+Accueil offert par votre hôte|Hosted free of charge by your host
+Accueillez des voyageurs chez vous, partagez votre culture et couvrez une partie de vos charges.|Welcome travellers into your home, share your culture and cover part of your running costs.
+Adresse :|Address:
+Adresse du logement|Address of the property
+Afficher le mot de passe|Show password
+Masquer le mot de passe|Hide password
+Ajouter une annonce|Add a listing
+Ajouter une photo|Add a photo
+Changer la photo|Change photo
+Annuler et rembourser|Cancel and refund
+Arrivée dès {a}, départ avant {b}|Check-in from {a}, check-out before {b}
+Arrivée dès {a}, départ avant {b}. Après chaque départ, {n} min sont réservées au nettoyage avant l'arrivée suivante.|Check-in from {a}, check-out before {b}. After each departure, {n} min are set aside for cleaning before the next arrival.
+Arrivée à partir de|Check-in from
+Départ avant|Check-out before
+Nettoyage (minutes)|Cleaning (minutes)
+Bloqué après chaque départ, avant l'arrivée suivante.|Blocked after each departure, before the next arrival.
+Attestation de propriété ou de jouissance|Certificate of ownership or right of use
+Titre foncier|Land title
+Contrat de bail (avec accord du propriétaire pour sous-louer)|Lease (with the owner's consent to sublet)
+Facture récente ENEO ou CAMWATER au nom de l'hôte|Recent ENEO or CAMWATER bill in the host's name
+Aucun paiement en attente.|No payment pending.
+Aucun paiement pour l'instant|No payments yet
+Aucun pour l'instant|None for now
+Aucun séjour prévu pour le moment|No stay planned for now
+Autorisez l'accès à votre position dans votre navigateur.|Allow access to your location in your browser.
+La localisation demande une connexion sécurisée (https).|Location requires a secure connection (https).
+La position met trop de temps à arriver. Réessayez.|Location is taking too long. Try again.
+Position trouvée : les logements les plus proches passent en premier.|Location found: the nearest places come first.
+Avant votre première réservation, nous vérifions votre identité (pièce + courte vidéo).|Before your first booking, we verify your identity (ID + short video).
+Carte de séjour|Residence permit
+Ce logement vient d'être réservé sur une partie de ces dates.|This place has just been booked for part of these dates.
+Ce n'est pas un loyer : ce montant aide votre hôte à couvrir l'eau, l'électricité et les repas partagés.|This is not rent: it helps your host cover water, electricity and shared meals.
+Ce que les voyageurs réservent en ce moment|What travellers are booking right now
+Ce que vos hôtes partagent avec vous|What your hosts share with you
+Ce qui nous guide|What guides us
+Ce qui vous attend|What awaits you
+Certaines chambres sont prises|Some rooms are taken
+Cette action est définitive.|This cannot be undone.
+Changer|Change
+Chaque hôte a fait vérifier son identité et son logement. Choisissez celui qui vous ressemble.|Every host has had their identity and home verified. Pick the one who suits you.
+Chez {name}|At {name}'s
+Choisissez le type de justificatif|Choose the type of proof
+Choisissez un hôte|Choose a host
+Choisissez votre hôtel|Choose your hotel
+Comment ça se passe|How it works
+Comparez les chambres libres à vos dates et les services de chaque établissement.|Compare rooms free on your dates and each hotel's services.
+Confirmer|Confirm
+Confirmé|Confirmed
+Connectez-vous pour continuer : vous reviendrez ensuite à la page demandée.|Sign in to continue: you'll be taken back to the page you asked for.
+Connectez-vous pour voir les détails de ce logement : vous y reviendrez juste après.|Sign in to see this place's details: you'll come straight back here.
+Connectez-vous une fois pour voir le détail des logements et réserver : vous l'êtes sur les trois services.|Sign in once to see place details and book: you're signed in on all three services.
+Continuer|Continue
+De Kribi à Maroua, du littoral aux hauts plateaux de l'Ouest.|From Kribi to Maroua, from the coast to the western highlands.
+Dernières actions|Latest actions
+Des familles qui ont envie de vous rencontrer|Families who want to meet you
+Des logements prêts|Places ready for you
+Des moments proposés par les familles qui vous accueillent : on ne les achète pas, on les vit avec eux.|Moments offered by the families who host you: you don't buy them, you live them together.
+Destinations du moment|Destinations of the moment
+Disponibilités|Availability
+Document généré électroniquement, valable sans signature.|Electronically generated document, valid without signature.
+Du grand hôtel à la chambre chez l'habitant, l'accueil reste au cœur de chaque séjour.|From grand hotels to homestays, hospitality is at the heart of every stay.
+Du littoral au Grand Nord|From the coast to the Far North
+Durée|Length
+Déjà payé|Already paid
+En attente de paiement|Awaiting payment
+En quatre étapes|In four steps
+En tant que réceptionniste, vous consultez les chambres et traitez les réservations. Seuls le gérant et le PDG modifient les chambres.|As a receptionist, you can view rooms and handle bookings. Only the manager and the owner can change rooms.
+Enregistrer 5 secondes|Record 5 seconds
+Enregistrez une courte vidéo de votre visage|Record a short video of your face
+Envoi…|Uploading…
+Envoyer pour vérification|Send for verification
+Espèces|Cash
+Espèces, sur place|Cash, on site
+Expériences partagées|Shared experiences
+Faites d'abord vérifier votre identité pour réserver.|Have your identity verified first to book.
+Finances et réglages|Finance and settings
+Gain versé à l'hôte|Earnings paid to the host
+Garder ma réservation|Keep my booking
+Gérant d'hôtel|Hotel manager
+Heure d'arrivée prévue|Expected arrival time
+Heure d'arrivée des clients|Guest check-in time
+Heure de départ des clients|Guest check-out time
+Temps de nettoyage après chaque départ (minutes)|Cleaning time after each departure (minutes)
+La chambre reste bloquée pendant ce temps avant l'arrivée suivante. 60 minutes par défaut.|The room stays blocked during this time before the next arrival. 60 minutes by default.
+Historique des actions|Activity history
+Historique des paiements|Payment history
+Hôte|Host
+Hôtel, maison entière ou chambre chez l'habitant : chacun garde son style et ses règles. Votre compte, vos réservations et vos paiements, eux, restent au même endroit.|Hotel, whole house or homestay: each keeps its own style and rules. Your account, bookings and payments stay in one place.
+Identité|Identity
+Identité de chaque voyageur et de chaque hôte vérifiée, adresse exacte donnée seulement après confirmation.|Every traveller's and host's identity verified; exact address given only after confirmation.
+Identité des voyageurs|Traveller identity
+Identité déjà envoyée, en cours de vérification.|Identity already sent, being verified.
+Identité déjà vérifiée : rien à refaire.|Identity already verified: nothing to redo.
+Identité vérifiée.|Identity verified.
+Identités vérifiées des deux côtés, avis modérés, adresse exacte donnée à la confirmation.|Identities verified on both sides, moderated reviews, exact address given on confirmation.
+Il accepte votre demande ; vous avez alors 24 h pour payer et confirmer.|Once they accept, you have 24 h to pay and confirm.
+Ils racontent leur séjour|They tell their stories
+Impossible d'ouvrir la caméra. Autorisez-la dans votre navigateur, ou envoyez une vidéo enregistrée avec votre téléphone.|Couldn't open the camera. Allow it in your browser, or upload a video recorded with your phone.
+Imprimer ou enregistrer en PDF|Print or save as PDF
+Joignez au moins un justificatif du logement (titre foncier, contrat de bail, facture…)|Attach at least one proof for the property (land title, lease, bill…)
+Joignez une photo de votre pièce d'identité|Attach a photo of your ID
+Jusqu'à 4 fichiers de 3 Mo. Une photo de la façade aide aussi à la vérification.|Up to 4 files of 3 MB. A photo of the front of the house also helps.
+Justificatif que le logement est bien à la disposition de l'hôte. Accepter la demande valide aussi son identité.|Proof that the host can use the property. Approving the request also verifies their identity.
+Justificatifs (photos ou PDF)|Proofs (photos or PDF)
+L'adresse exacte vous est donnée dès la confirmation.|You get the exact address as soon as it's confirmed.
+L'hospitalité camerounaise|Cameroonian hospitality
+L'hôte a 24 heures pour accepter ; vous avez ensuite 24 heures pour payer et confirmer.|The host has 24 hours to accept; you then have 24 hours to pay and confirm.
+L'hôte répond sous 24 h|The host replies within 24 h
+L'hôtel confirme|The hotel confirms
+L'établissement accepte votre réservation ; vous pouvez lui écrire à tout moment.|The hotel accepts your booking; you can message it at any time.
+La confiance d'abord|Trust first
+La personne le verra|The person will see it
+La vérification d'identité|Identity verification
+La vérification de votre identité a échoué. Renvoyez vos pièces.|Your identity verification failed. Please send your documents again.
+Le calendrier montre les jours libres et l'heure d'arrivée possible.|The calendar shows free days and the earliest arrival time.
+Le délai de paiement est dépassé : votre réservation a expiré.|The payment deadline has passed: your booking has expired.
+Le gérant a tous les pouvoirs sur son hôtel : chambres, annonces, réglages, équipe. Le réceptionniste traite seulement les réservations.|The manager has full control of their hotel: rooms, listings, settings, team. The receptionist only handles bookings.
+Le plus rapide est d'écrire directement à l'hôtel ou à l'hôte depuis « Mes réservations ».|The quickest way is to write to the hotel or host from "My bookings".
+Le prix s'affiche au paiement : total ou acompte de 50 %.|The price appears at payment: full amount or 50% deposit.
+Le récapitulatif vous montre la participation aux charges avant d'envoyer la demande.|The summary shows the cost contribution before you send your request.
+Le réceptionniste traite les réservations de l'hôtel (accepter, refuser, clôturer) et répond aux messages. Il ne peut ni ajouter de chambre ni publier d'annonce.|The receptionist handles the hotel's bookings (accept, decline, close) and replies to messages. They can't add rooms or publish listings.
+Le voyageur le verra|The traveller will see it
+Le voyageur n'a pas payé à temps : la réservation a expiré.|The traveller didn't pay in time: the booking has expired.
+Les derniers logements arrivés sur la plateforme|The latest places on the platform
+Les destinations qui attirent et les logements les plus demandés ces deux derniers mois.|Popular destinations and the most requested places over the last two months.
+Les logements de ce service sont mis en avant ; ceux des autres services restent visibles en plus petit. Pour protéger les hôtes, les maisons et chambres d'hôtes apparaissent dans un cercle : l'adresse exacte est donnée une fois le séjour confirmé.|This service's places are highlighted; the other services' stay visible in smaller dots. To protect hosts, houses and guest rooms appear inside a circle: the exact address is given once the stay is confirmed.
+Les villes les plus prisées|The most popular cities
+Les {what} les plus demandées|Most requested {what}
+Nouvelles {what}|New {what}
+Libre|Free
+Libre jusqu'à {h}|Free until {h}
+Libre à partir de l'heure indiquée|Free from the time shown
+Libre à partir de {h}|Free from {h}
+Occupé|Booked
+Lisez son histoire, ses centres d'intérêt et ce qu'il aime partager.|Read their story, interests and what they like to share.
+Logement entier|Entire place
+Membre depuis {d}|Member since {d}
+Merci ! Nous vous répondrons à l'adresse {e}.|Thank you! We'll reply to {e}.
+Messages et profil|Messages and profile
+Mon compte voyageur|My traveller account
+Mois précédent|Previous month
+Mois suivant|Next month
+Motif (facultatif)|Reason (optional)
+Mouvements du porte-monnaie|Wallet activity
+Moyen|Method
+Nord|North
+Nos engagements|Our commitments
+Notre mission|Our mission
+Notre équipe examine vos pièces, en général dans la journée. Vous recevrez une notification et pourrez alors réserver.|Our team reviews your documents, usually within a day. You'll get a notification and can then book.
+Notre équipe lit chaque message.|Our team reads every message.
+Nous écrire|Write to us
+Nouveau compte|New account
+Nouveau réceptionniste|New receptionist
+Nouveautés|What's new
+Nouveaux hôtels, maisons tout juste publiées, familles qui viennent d'ouvrir leur porte : soyez parmi les premiers à y séjourner.|New hotels, freshly listed houses, families who've just opened their doors: be among the first to stay.
+Numéro de la pièce|ID number
+N° du titre foncier, du contrat ou du compteur|Land title, lease or meter number
+Opération|Transaction
+Orange Money, MTN Mobile Money ou carte : le reçu est immédiat.|Orange Money, MTN Mobile Money or card: instant receipt.
+Orange Money, MTN Mobile Money, carte, porte-monnaie ou espèces selon le service.|Orange Money, MTN Mobile Money, card, wallet or cash depending on the service.
+Ou envoyez une vidéo (4 Mo maximum)|Or upload a video (4 MB maximum)
+Oui, annuler|Yes, cancel
+Ouvrir la caméra|Open camera
+Où allez-vous ?|Where are you going?
+Où allez-vous ? {x}|Where are you going? {x}
+Paiement d'un séjour|Stay payment
+Paiement à la réservation|Pay when booking
+Paiements en attente, en cours et historique au même endroit ; remboursements dans votre porte-monnaie.|Pending, ongoing and past payments in one place; refunds go to your wallet.
+Paiements en cours|Ongoing payments
+Paiements suivis|Payment tracking
+Participation aux charges|Cost contribution
+Participation aux charges :|Cost contribution:
+Participation aux charges invalide|Invalid cost contribution
+Participation aux charges par nuit (FCFA)|Cost contribution per night (FCFA)
+Ce n'est pas un loyer : elle couvre l'eau, l'électricité, les repas partagés. Le voyageur la découvre au récapitulatif de sa demande. 0 = accueil offert.|This is not rent: it covers water, electricity, shared meals. Travellers see it in the summary of their request. 0 = free stay.
+Pas encore assez de réservations pour dégager une tendance.|Not enough bookings yet to show a trend.
+Pas un loyer|Not rent
+Pas un loyer : une contribution à l'eau, l'électricité et aux repas partagés, connue avant d'envoyer votre demande.|Not rent: a contribution to water, electricity and shared meals, known before you send your request.
+Payer comme on paie ici|Pay the way people pay here
+Payez|Pay
+Payez dans les {h} h {m} min {s} s pour confirmer.|Pay within {h} h {m} min {s} s to confirm.
+À payer dans les {h} h {m} min {s} s|To pay within {h} h {m} min {s} s
+Paiement attendu sous {h} h {m} min|Payment expected within {h} h {m} min
+Votre hôte a accepté : payez dans les {h} h {m} min {s} s pour confirmer votre séjour.|Your host accepted: pay within {h} h {m} min {s} s to confirm your stay.
+Personne|Person
+Photo nette, sans reflet. Visible uniquement par l'équipe de vérification.|Sharp photo, no glare. Only visible to the verification team.
+Photo retirée|Photo removed
+Photo enregistrée|Photo saved
+Photos de la pièce (recto et verso)|ID photos (front and back)
+Pièce d'identité|ID document
+Pièce d'identité et courte vidéo de votre visage. Elles ne sont vues que par l'équipe de vérification.|ID and a short video of your face. Only the verification team sees them.
+Pièce d'identité et vidéo du visage, demandées avant la première réservation.|ID and face video, required before the first booking.
+Pièce ou vidéo illisible.|ID or video unreadable.
+Pièces envoyées|Documents sent
+Plusieurs ou aucun|Several or none
+Politique de l'hôtel :|Hotel policy:
+Pour la sécurité de nos hôtes, chaque voyageur fait vérifier son identité une seule fois, avant sa première réservation.|For our hosts' safety, every traveller has their identity verified once, before their first booking.
+Pour protéger les voyageurs, nous vérifions votre identité et nous nous assurons que le logement est bien à votre disposition. Comptez en général une journée.|To protect travellers, we verify your identity and make sure the property is available to you. It usually takes a day.
+Pour protéger votre hôte, le logement se trouve quelque part dans ce cercle. L'adresse exacte vous est donnée dès que votre séjour est confirmé.|To protect your host, the place is somewhere in this circle. You get the exact address as soon as your stay is confirmed.
+Prix par nuit|Price per night
+Profitez|Enjoy
+Présentez-vous|Introduce yourself
+Présentez-vous à la réception à l'heure choisie, puis donnez votre avis.|Show up at reception at your chosen time, then leave a review.
+Présentez-vous à votre hôte : il a 24 h pour vous répondre. Vous verrez le récapitulatif complet avant d'envoyer votre demande.|Introduce yourself to your host: they have 24 h to reply. You'll see the full summary before sending your request.
+Publiée dans House Renting|Published on House Renting
+Publiée dans Room Renting|Published on Room Renting
+Quartier, rue, repère, ville|District, street, landmark, city
+Que souhaitez-vous proposer ? Votre choix détermine le service où votre annonce sera publiée.|What would you like to offer? Your choice decides which service your listing appears on.
+Qui|Who
+Recevez l'adresse|Get the address
+Recharge du porte-monnaie|Wallet top-up
+Retrait du porte-monnaie|Wallet withdrawal
+Remboursement au voyageur|Refund to traveller
+Reprise sur le gain de l'hôte|Deducted from host earnings
+Refuser cette demande ?|Decline this request?
+Regardez la caméra, puis tournez lentement la tête à gauche et à droite. La vidéo dure 5 secondes et n'est vue que par l'équipe de vérification.|Look at the camera, then slowly turn your head left and right. The video lasts 5 seconds and only the verification team sees it.
+Remboursement total jusqu'à {f} jours avant l'arrivée, {p} % jusqu'à {d} jours, rien ensuite. Il arrive dans votre porte-monnaie.|Full refund up to {f} days before arrival, {p}% up to {d} days, nothing after. It goes to your wallet.
+Remboursé ({p} %)|Refunded ({p}%)
+Remboursé {a}|Refunded {a}
+Rendre chaque séjour facile à trouver et sûr à réserver|Making every stay easy to find and safe to book
+Repas partagés, balades, ateliers : on arrive invité, on repart de la famille.|Shared meals, walks, workshops: you arrive a guest and leave as family.
+Reste à régler à l'arrivée|Balance due on arrival
+Reste {a} à régler à l'arrivée|{a} left to pay on arrival
+Retour|Back
+Retrouvez paiements en attente, en cours et historique dans l'onglet Paiements de votre compte.|Find pending, ongoing and past payments in the Payments tab of your account.
+Rien de nouveau pour l'instant.|Nothing new for now.
+Rien n'a encore été payé : l'annulation est gratuite.|Nothing has been paid yet: cancelling is free.
+Réceptionniste|Receptionist
+Référence (facultatif)|Reference (optional)
+Réservez et payez|Book and pay
+Réservez vos dates|Book your dates
+Réservé|Booked
+Se loger au Cameroun, simplement et en confiance|Finding a place to stay in Cameroon, simply and with confidence
+Selon vos préférences : bord de mer, calme, idéal en famille…|To your taste: seaside, quiet, family-friendly…
+Service concerné|Service concerned
+Services disponibles|Available services
+Signalez-le ici en précisant le numéro de réservation : nous le traitons en priorité.|Report it here with your booking number: we handle it first.
+Solde du porte-monnaie|Wallet balance
+Sur place|On site
+Séjour|Stay
+Séjourner chez l'habitant|Stay with a local host
+Temps de nettoyage invalide (0 à 720 minutes)|Invalid cleaning time (0 to 720 minutes)
+Tendances|Trends
+Total du séjour|Stay total
+Tous les comptes|All accounts
+Tous les droits sur la plateforme, finances comprises|Full rights on the platform, finance included
+Tous les types|All types
+Tout l'historique|Full history
+Toutes les actions de la plateforme : voyageurs, hôtes, équipes d'hôtel et administration.|Every action on the platform: travellers, hosts, hotel teams and administration.
+Toutes les destinations|All destinations
+Transactions|Transactions
+Trois façons de se loger|Three ways to stay
+Trois façons de se loger, une seule plateforme, un seul compte.|Three ways to stay, one platform, one account.
+Trouver un logement fiable au Cameroun demande souvent du bouche-à-oreille, des appels et de la chance. Nous réunissons au même endroit des hôtels vérifiés, des maisons de particuliers identifiés et des familles qui ouvrent leur porte, avec des paiements adaptés et des règles claires.|Finding reliable accommodation in Cameroon often takes word of mouth, phone calls and luck. We bring together verified hotels, homes from identified owners and families who open their doors, with suitable payments and clear rules.
+Trouvez la maison|Find the house
+Trouvez où dormir au Cameroun, quelles que soient vos préférences|Find somewhere to stay in Cameroon, whatever your preferences
+Type de justificatif|Type of proof
+Un justificatif montrant que vous pouvez accueillir des voyageurs dans ce logement.|Proof that you can host travellers in this property.
+Un mot pour votre hôte|A word for your host
+Un paiement ?|A payment?
+Un paiement ou un remboursement|A payment or refund
+Un problème sur le site|A problem with the site
+Un souci de sécurité ?|A safety concern?
+Un temps de nettoyage est réservé entre deux séjours, réglé par chaque hôte ou hôtel.|Cleaning time is set aside between stays, set by each host or hotel.
+Une chambre|A room
+Une chambre chez vous ou une maison entière : publiez-la, elle apparaîtra ici.|A room in your home or a whole house: list it and it will appear here.
+Une chambre chez vous, avec vos repas et votre culture partagés. Le voyageur participe aux charges.|A room in your home, sharing your meals and culture. The traveller contributes to costs.
+Une connexion pour les trois services, vos réservations et vos paiements au même endroit.|One sign-in for all three services, your bookings and payments in one place.
+Une maison|A house
+Une maison ou un appartement entier, rien que pour vos voyageurs.|A whole house or apartment, just for your guests.
+Une photo rassure vos hôtes et les voyageurs que vous accueillez.|A photo reassures your hosts and the travellers you welcome.
+Une plateforme qui réunit l'hôtellerie, la location de maisons entières et l'accueil chez l'habitant, avec un seul compte.|A platform bringing together hotels, whole-house rentals and homestays, with a single account.
+Une question sur un séjour, un paiement ou votre compte ? Notre équipe vous répond par e-mail, en général sous 48 heures.|A question about a stay, a payment or your account? Our team replies by email, usually within 48 hours.
+Une question, une idée ?|A question, an idea?
+Une réservation|A booking
+Une réservation en cours ?|A current booking?
+Autre chose|Something else
+Écrivez-nous|Write to us
+Écrire un autre message|Write another message
+Valider l'identité|Verify identity
+Vidéo de votre visage|Video of your face
+Vidéo enregistrée|Video saved
+Recommencer|Start again
+Vivez le pays|Live the country
+Voir la carte|See the map
+Voir mes paiements et mon porte-monnaie|See my payments and wallet
+Voir sur la carte|See on the map
+Vos hôtes|Your hosts
+Vos remboursements et vos gains d'hôte y arrivent ; vous pouvez aussi l'utiliser pour payer.|Your refunds and host earnings land here; you can also use it to pay.
+Votre chambre sera publiée dans Room Renting.|Your room will be published on Room Renting.
+Votre maison sera publiée dans House Renting.|Your house will be published on House Renting.
+Votre hôte a 24 h pour accepter votre demande.|Your host has 24 h to accept your request.
+Votre hôte a accepté !|Your host accepted!
+Votre hôte a accepté ! Payez votre participation dans les 24 h pour confirmer.|Your host accepted! Pay your contribution within 24 h to confirm.
+Votre identité|Your identity
+Votre identité est déjà vérifiée ou en cours de vérification|Your identity is already verified or being verified
+Votre identité est en cours de vérification : vous pourrez réserver dès qu'elle sera validée.|Your identity is being verified: you can book as soon as it's approved.
+Votre identité est vérifiée : vous pouvez réserver.|Your identity is verified: you can book.
+Votre logement|Your property
+Votre participation aux charges :|Your cost contribution:
+Votre précédente vérification n'a pas abouti. Renvoyez une photo nette et une nouvelle vidéo.|Your previous verification failed. Send a sharp photo and a new video.
+Votre séjour|Your stay
+Vous|You
+Vous acceptez chaque demande|You accept each request
+Vous aussi, ouvrez votre porte|Open your door too
+Vous avez ensuite 24 h pour payer et confirmer.|You then have 24 h to pay and confirm.
+Vous avez un logement à proposer ?|Have a place to offer?
+Vous participez simplement aux charges de la maison : eau, électricité, repas.|You simply contribute to the household costs: water, electricity, meals.
+Vous êtes ici|You are here
+Vérification d'identité|Identity verification
+Vérifications en attente|Pending verifications
+Équipe et accès|Team and access
+Établissement|Hotel
+Émis le {d}|Issued on {d}
+À chaque service, son univers, ses offres|Each service, its own world, its own offers
+À propos de Housing and Hosting|About Housing and Hosting
+À régler sur place|To pay on site
+avant {h}|before {h}
+dès {h}|from {h}
+passé|past
+hôtes et hôtels|hosts and hotels
+logements|places
+villes|cities
+services, un seul compte|services, one account
+{a} déjà payés seront intégralement remboursés au voyageur.|{a} already paid will be fully refunded to the traveller.
+{name} demande la vérification de son identité|{name} is asking for identity verification
+{name} vous attend et a hâte de partager son quotidien avec vous.|{name} is looking forward to sharing everyday life with you.
+{name} · {title}, du {a} au {b}.|{name} · {title}, from {a} to {b}.
+{title}, du {a} au {b}.|{title}, from {a} to {b}.
+{n} hôte(s)|{n} host(s)
+{n} opération(s)|{n} transaction(s)
+position approximative|approximate location
+avec {name}|with {name}
+Suspendre ce compte ?|Suspend this account?
+Supprimer ce compte ?|Delete this account?
+Ses réservations seront annulées et remboursées.|Their bookings will be cancelled and refunded.
+Les réservations seront annulées et remboursées.|Bookings will be cancelled and refunded.
+Le Cameroun en un seul compte|Cameroon with a single account
+Les réservations et la gestion de l'hôtel|Hotel bookings and management
+Non envoyée|Not sent
+Comptable, voyage d'affaires|Accountant, business trip
+Ingénieur, en mission à Yaoundé|Engineer, on assignment in Yaoundé
+Mariée en juillet|Married in July
+Retraité, en famille|Retired, travelling with family
+Mère de trois enfants|Mother of three
+De retour au pays pour les fêtes|Back home for the holidays
+Week-end entre amies|Weekend with friends
+Expatrié, deux mois à Douala|Expat, two months in Douala
+Étudiante en voyage|Student traveller
+Hôtesse depuis 2025|Host since 2025
+Photographe|Photographer
+Retour aux sources|Back to her roots
+Janvier 2026|January 2026
+Mars 2026|March 2026
+Avril 2026|April 2026
+Mai 2026|May 2026
+Juin 2026|June 2026
+Juillet 2026|July 2026
+Août 2026|August 2026
+Septembre 2026|September 2026
+Octobre 2026|October 2026
+Décembre 2025|December 2025
+Réservé la veille pour un séminaire à Akwa. La chambre était prête à mon arrivée tardive et la réception m'avait gardé un dîner. Je repasse par HotelHub pour chaque mission.|Booked the day before for a seminar in Akwa. The room was ready when I arrived late and reception had kept dinner for me. I use HotelHub for every trip now.
+Très bon rapport qualité-prix à Bastos. Le wifi a coupé deux fois le soir, mais l'hôtel m'a répondu en dix minutes par la messagerie. Le reçu m'a servi pour ma note de frais.|Great value in Bastos. The wifi dropped twice in the evening, but the hotel replied within ten minutes by message. The receipt was perfect for my expense report.
+Nous avons privatisé l'hôtel de Kribi pour notre mariage : 40 invités, toutes les chambres pour nous. Le directeur a tout organisé avec nous par messages, sans un seul déplacement.|We booked out the whole hotel in Kribi for our wedding: 40 guests, every room ours. The manager organised everything with us by message, without a single trip.
+J'avais peur de payer en ligne, mais MTN Mobile Money est passé en une minute. La chambre familiale était spacieuse ; le petit-déjeuner pourrait être plus varié.|I was wary of paying online, but MTN Mobile Money went through in a minute. The family room was spacious; breakfast could be more varied.
+Une maison à Kribi pour toute la famille, à deux pas de la plage. L'acompte de 50 % nous a laissé le temps de souffler. Les enfants veulent déjà y retourner.|A house in Kribi for the whole family, a stone's throw from the beach. The 50% deposit gave us breathing room. The kids already want to go back.
+Plutôt que de loger chez la famille, j'ai loué un appartement à Bonapriso. L'hôte était joignable à toute heure et le groupe électrogène a sauvé nos soirées.|Instead of staying with family, I rented an apartment in Bonapriso. The host was reachable at any hour and the generator saved our evenings.
+La villa correspondait aux photos et la cuisine était bien équipée. Petit bémol : l'eau chaude tardait le matin. Mais pour six, c'était bien moins cher qu'un hôtel.|The villa matched the photos and the kitchen was well equipped. One small downside: hot water was slow in the morning. But for six of us, it was far cheaper than a hotel.
+Ce qui m'a rassuré : l'identité de l'hôte vérifiée et l'adresse exacte reçue dès la confirmation. J'ai prolongé mon séjour d'un mois sans aucune difficulté.|What reassured me: the host's verified identity and the exact address as soon as it was confirmed. I extended my stay by a month without any hassle.
+Chez Fatima à Maroua, j'ai appris à préparer le thé à la menthe et dormi comme jamais. La participation aux charges était modeste ; l'accueil, lui, inestimable.|At Fatima's in Maroua, I learned to make mint tea and slept like never before. The cost contribution was modest; the welcome was priceless.
+J'ouvre ma maison aux voyageurs depuis un an. Je choisis qui j'accueille après avoir lu leur présentation, et chacun repart avec une recette de ma cuisine.|I've been opening my home to travellers for a year. I choose who I host after reading their introduction, and everyone leaves with one of my recipes.
+La randonnée vers les chutes avec mon hôte valait le voyage. La chambre était simple, sans climatisation, mais propre et pleine de charme.|The hike to the waterfalls with my host was worth the trip. The room was simple, no air conditioning, but clean and full of charm.
+Je voulais retrouver le Cameroun de mon enfance. À Foumban, la famille qui m'a reçue m'a emmenée au palais du Sultan et au marché. On arrive invitée, on repart de la famille.|I wanted to find the Cameroon of my childhood. In Foumban, the family who hosted me took me to the Sultan's palace and the market. You arrive a guest and leave as family.
+Room Renting reprend l'esprit de Loomdaah : l'entraide. Des familles ouvrent leur porte, partagent leur table et leur culture. Ici, l'accueil n'est pas une vente : le voyageur participe simplement aux charges de la maison.|Room Renting carries on Loomdaah's spirit of mutual help. Families open their doors and share their table and culture. Hosting here isn't a sale: travellers simply contribute to the household costs.
+Compte créé|Account created
+Réservation créée|Booking created
+Demande de réservation|Booking request
+Avis publié|Review posted
+Réponse à un avis|Reply to a review
+Annonce modifiée|Listing edited
+Annonce rendue disponible|Listing made available
+Annonce rendue indisponible|Listing made unavailable
+Hôtel modifié|Hotel edited
+Identité envoyée pour vérification|Identity sent for verification
+Identité validée|Identity verified
+Identité refusée|Identity declined
+Demande pour devenir hôte|Request to become a host
+Demandes pour devenir hôte|Requests to become a host
+Compte gérant créé|Manager account created
+Compte gérant modifié|Manager account edited
+Compte gérant supprimé|Manager account deleted
+Compte réceptionniste créé|Receptionist account created
+Compte réceptionniste modifié|Receptionist account edited
+Compte réceptionniste supprimé|Receptionist account deleted
 `;
 export const EN = Object.fromEntries(PAIRS.trim().split("\n").map((l) => l.split("|")));

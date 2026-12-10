@@ -3,8 +3,8 @@ import { all, get, insert, run, tx, update } from "./db.js";
 import { fail, int, list, need, text } from "./http.js";
 import { BLOCKING, PAY_METHODS, RULES } from "../shared/price-units.js";
 import { deposit, isDate, nightsBetween, quote } from "../shared/pricing.js";
-import { childRooms, hotelRow, busyIds, isFree, isOpen, offerRow } from "./offers.js";
-import { balance, fullName, managedHotels, managersOf, managesOffer, notify, setting, walletTx } from "./users.js";
+import { childRooms, hotelRow, busyIds, isFree, isOpen, offerRow, timesOf } from "./offers.js";
+import { balance, fullName, log, managedHotels, managersOf, managesOffer, notify, setting, walletTx } from "./users.js";
 import { checkFiles } from "./files.js";
 
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -12,9 +12,13 @@ const row = async (id) => (await get("SELECT * FROM bookings WHERE id = ?", id))
 
 /** Passe les réservations dépassées à leur état final. Appelé avant chaque lecture. */
 export async function sweep() {
-  for (const b of (await all("SELECT * FROM bookings WHERE status = 'PENDING' AND expires_at < ?", new Date().toISOString()))) {
+  for (const b of (await all("SELECT * FROM bookings WHERE status IN ('PENDING','UNPAID') AND expires_at < ?", new Date().toISOString()))) {
     (await update("bookings", b.id, { status: "EXPIRED" }));
-    (await notify(b.user_id, "L'hôte n'a pas répondu à temps : votre demande a expiré.", {}, "/compte"));
+    if (b.status === "PENDING") (await notify(b.user_id, "L'hôte n'a pas répondu à temps : votre demande a expiré.", {}, "/compte"));
+    else {
+      (await notify(b.user_id, "Le délai de paiement est dépassé : votre réservation a expiré.", {}, "/compte"));
+      for (const m of await managersOf({ owner_id: (await offerOwner(b)), hotel_id: b.hotel_id })) await notify(m, "Le voyageur n'a pas payé à temps : la réservation a expiré.", {}, "/gestion?tab=bookings");
+    }
   }
   (await run("UPDATE bookings SET status = 'EXPIRED' WHERE status IN ('UNPAID','PENDING') AND start_date < ?", today()));
   (await run("UPDATE bookings SET status = 'COMPLETED' WHERE status = 'CONFIRMED' AND platform <> 'hotelhub' AND end_date <= ?", today()));
@@ -35,28 +39,43 @@ async function target(b) {
     if (!h?.active) fail(404, "Hôtel introuvable");
     need(h.privatization_price, "Cet hôtel ne peut pas être privatisé");
     const units = (await all("SELECT * FROM offers WHERE hotel_id = ? AND status IN ('active','inactive')", h.id));
-    return { platform: "hotelhub", offer: null, hotel: h, units, price: h.privatization_price, capacity: units.reduce((s, u) => s + u.capacity, 0), mode: "privatization" };
+    return { platform: "hotelhub", offer: null, hotel: h, units, price: h.privatization_price, capacity: units.reduce((s, u) => s + u.capacity, 0), mode: "privatization", times: timesOf(h) };
   }
   const o = (await offerRow(text(b.offerId) ?? "")) ?? fail(404, "Offre introuvable");
   need((await isOpen(o)), "Ce logement n'est pas disponible");
   const hotel = o.hotel_id ? (await hotelRow(o.hotel_id)) : null;
   if (o.kind !== "house") {
     if (o.parent_id) need((await isOpen((await offerRow(o.parent_id)) ?? { status: "x" })), "Ce logement n'est pas disponible");
-    return { platform: o.platform, offer: o, hotel, units: [o], price: o.price, capacity: o.capacity, mode: "single" };
+    return { platform: o.platform, offer: o, hotel, units: [o], price: o.price, capacity: o.capacity, mode: "single", times: timesOf(o) };
   }
   const rooms = (await childRooms(o.id));
   const wanted = b.mode === "rooms" ? rooms.filter((r) => list(b.roomIds).includes(r.id)) : rooms;
   need(wanted.length > 0, "Choisissez au moins une chambre");
-  return { platform: o.platform, offer: o, hotel, units: wanted, price: 0, capacity: wanted.reduce((s, r) => s + r.capacity, 0), mode: b.mode === "rooms" ? "rooms" : "whole" };
+  // Maison d'hôtes : la participation est la somme de celles des chambres choisies.
+  return { platform: o.platform, offer: o, hotel, units: wanted, price: wanted.reduce((s, r) => s + r.price, 0), capacity: wanted.reduce((s, r) => s + r.capacity, 0), mode: b.mode === "rooms" ? "rooms" : "whole", times: timesOf(o) };
 }
-export async function createBooking(user, b) {
-  if (["ADMIN", "SUPERADMIN", "PDG", "DIRECTEUR"].includes(user.role)) fail(403, "Seuls les comptes voyageurs peuvent réserver");
+/** Vérifications communes au devis et à la réservation. */
+async function prepare(user, b) {
+  if (user.role !== "CLIENT") fail(403, "Seuls les comptes voyageurs peuvent réserver");
   checkDates(b.startDate, b.endDate);
   const t = (await target(b));
-  if (t.offer && (await managesOffer(user, t.offer))) fail(403, "Vous ne pouvez pas réserver votre propre logement");
+  if (t.offer && (t.offer.owner_id === user.id || (await managesOffer(user, t.offer)))) fail(403, "Vous ne pouvez pas réserver votre propre logement");
   const guests = int(b.guests, 1, 1000, "Nombre de voyageurs invalide");
   need(guests <= t.capacity, "Ce logement accueille au maximum {n} personne(s)", { n: t.capacity });
   if (t.offer?.valid_from) need(b.startDate >= t.offer.valid_from && b.endDate <= t.offer.valid_to, "Ce logement n'est pas proposé à ces dates");
+  const { nights, total } = quote(RULES[t.platform].paid ? t.price : 0, b.startDate, b.endDate);
+  return { t, guests, nights, total };
+}
+/** Montant du séjour, montré au voyageur à la dernière étape (avant d'envoyer sa demande). */
+export async function quoteBooking(user, b) {
+  const { t, nights, total } = await prepare(user, b);
+  const taken = await busyIds(b.startDate, b.endDate, t.units);
+  return { nights, total, perNight: t.price, free: !t.units.some((u) => taken.has(u.id)), units: t.units.map((u) => ({ id: u.id, title: u.title })) };
+}
+export async function createBooking(user, b) {
+  // Première réservation : l'identité doit avoir été vérifiée par l'administration.
+  if (user.role === "CLIENT" && user.idStatus !== "APPROVED") fail(403, user.idStatus === "PENDING" ? "Votre identité est en cours de vérification : vous pourrez réserver dès qu'elle sera validée." : "Faites d'abord vérifier votre identité pour réserver.", { identity: user.idStatus });
+  const { t, guests, nights, total } = await prepare(user, b);
   let arrival = null;
   if (t.hotel) {
     arrival = text(b.arrivalTime);
@@ -69,24 +88,26 @@ export async function createBooking(user, b) {
   need(attachments.every((a) => a.startsWith("/api/files/")), "Pièce jointe invalide");
   (await checkFiles(attachments, user));
   const rules = RULES[t.platform];
-  const { nights, total } = quote(rules.paid ? t.price : 0, b.startDate, b.endDate);
   return (await tx(async () => {
     (await sweep());
-    const taken = (await busyIds(b.startDate, b.endDate));
+    const taken = (await busyIds(b.startDate, b.endDate, t.units));
     if (t.units.some((u) => taken.has(u.id))) fail(409, t.units.length > 1 ? "Une partie du logement est déjà réservée à ces dates" : "Ce logement est déjà réservé sur une partie de ces dates");
     const id = Number((await insert("bookings", {
       user_id: user.id, platform: t.platform, offer_id: t.offer?.id ?? null, hotel_id: t.hotel?.id ?? null, mode: t.mode, start_date: b.startDate, end_date: b.endDate,
       guests, units: nights, total, arrival_time: arrival, note: text(b.note, 1000) ?? null, attachments: JSON.stringify(attachments), status: rules.firstStatus,
       expires_at: rules.answerHours ? new Date(Date.now() + rules.answerHours * 3_600_000).toISOString() : null,
+      check_in: t.times.checkIn, check_out: t.times.checkOut, cleaning: t.times.cleaning,
     })));
     for (const u of t.units) (await insert("booking_units", { booking_id: id, offer_id: u.id }));
     for (const m of (await managersOf(t.hotel ? { hotel_id: t.hotel.id } : t.offer))) (await notify(m, "Nouvelle réservation de {name}", { name: fullName(user) }, "/gestion?tab=bookings"));
+    await log(user, rules.answerHours ? "Demande de réservation" : "Réservation créée", `#${id}`, `${t.offer?.title ?? t.hotel.name} · ${b.startDate} → ${b.endDate}`);
     return (await bookingFor(id, user));
   }));
 }
 
 // ── Lecture ─────────────────────────────────────────────────
-const SQL = `SELECT b.*, o.title AS o_title, o.host AS o_host, o.city AS o_city, o.images AS o_images, o.owner_id, h.name AS h_name, h.city AS h_city, h.images AS h_images, h.cancellation_policy,
+const SQL = `SELECT b.*, o.title AS o_title, o.host AS o_host, o.city AS o_city, o.district AS o_district, o.address AS o_address, o.lat AS o_lat, o.lng AS o_lng, o.images AS o_images, o.owner_id,
+  h.name AS h_name, h.city AS h_city, h.address AS h_address, h.lat AS h_lat, h.lng AS h_lng, h.phone AS h_phone, h.images AS h_images, h.cancellation_policy,
   u.first_name, u.last_name, u.email AS u_email, u.phone AS u_phone, r.id AS review_id
   FROM bookings b LEFT JOIN offers o ON o.id = b.offer_id LEFT JOIN hotels h ON h.id = b.hotel_id JOIN users u ON u.id = b.user_id LEFT JOIN reviews r ON r.booking_id = b.id`;
 /** Complète une liste de réservations en trois lectures, quel que soit leur nombre. */
@@ -106,7 +127,9 @@ function out(b, forManager, pays, units, contact) {
     total: RULES[b.platform].paid ? b.total : null, paid, payMethod: pay?.method ?? null, refund: b.refund, status: b.status, expiresAt: b.expires_at, reason: b.reason,
     arrivalTime: b.arrival_time, note: b.note, attachments: JSON.parse(b.attachments), createdAt: b.created_at, reviewed: !!b.review_id, canReview: !forManager && !b.review_id && reviewable(b) === true,
     title: b.mode === "privatization" ? "Privatisation de l'hôtel" : b.o_title, host: b.h_name ?? b.o_host, city: b.h_city ?? b.o_city, image: JSON.parse(b.o_images ?? b.h_images)[0],
-    policy: b.cancellation_policy ?? null, contactId: contact ?? null,
+    policy: b.cancellation_policy ?? null, contactId: contact ?? null, perNight: b.units ? Math.round(b.total / b.units) : 0, checkIn: b.check_in, checkOut: b.check_out,
+    // Adresse exacte : toujours pour un hôtel ; pour un particulier, seulement une fois le séjour confirmé.
+    location: b.hotel_id || forManager || ["CONFIRMED", "COMPLETED"].includes(b.status) ? { address: b.h_address ?? b.o_address ?? "", district: b.o_district ?? "", lat: b.h_lat ?? b.o_lat, lng: b.h_lng ?? b.o_lng, phone: b.h_phone ?? null } : null,
     units: units.map(({ id, title }) => ({ id, title })),
     ...(forManager && { client: { id: b.user_id, name: `${b.first_name} ${b.last_name}`, email: b.u_email, phone: b.u_phone } }),
   };
@@ -170,7 +193,7 @@ export async function act(user, id, body) {
         const method = body.method;
         need(PAY_METHODS[b.platform]?.includes(method), "Mode de paiement invalide");
         const kamer = RULES[b.platform].wallet;
-        const amount = kamer && body.partial ? deposit(b.total) : b.total;
+        const amount = RULES[b.platform].deposit && body.partial ? deposit(b.total) : b.total;
         if (method === "WALLET") {
           if ((await balance(user.id)) < amount) fail(409, "Solde insuffisant dans votre porte-monnaie");
           (await walletTx(user.id, -amount, "PAIEMENT", id));
@@ -179,38 +202,46 @@ export async function act(user, id, body) {
         const commission = kamer && !cash ? Math.round((amount * (await setting("commission_pct"))) / 100) : 0;
         (await insert("payments", { booking_id: id, amount: cash ? 0 : amount, method, commission, net: cash ? 0 : amount - commission }));
         if (kamer && !cash) (await walletTx((await offerOwner(b)), amount - commission, "GAIN_HOTE", id));
-        (await update("bookings", id, { status: kamer ? "CONFIRMED" : "PAID" }));
+        (await update("bookings", id, { status: kamer ? "CONFIRMED" : "PAID", expires_at: null }));
         (await tellManagers("{name} a payé sa réservation"));
+        await log(user, "Paiement", `#${id}`, `${amount} FCFA · ${method}`);
         break;
       }
-      case "accept":
-        if (b.platform === "hotelhub") only(manager, "PAID"); else { if (b.platform !== "room-renting") fail(409, "Action impossible dans l'état actuel de la réservation"); only(manager, "PENDING"); }
-        (await update("bookings", id, { status: "CONFIRMED", expires_at: null }));
-        (await tellClient("Votre réservation est acceptée !"));
+      case "accept": {
+        if (b.platform === "hotelhub") only(manager, "PAID"); else { if (!RULES[b.platform].answerHours) fail(409, "Action impossible dans l'état actuel de la réservation"); only(manager, "PENDING"); }
+        // Chambre d'hôtes : une fois l'hôte d'accord, le voyageur a 24 h pour payer sa participation.
+        const pay = RULES[b.platform].payHours && b.total > 0;
+        (await update("bookings", id, pay ? { status: "UNPAID", expires_at: new Date(Date.now() + RULES[b.platform].payHours * 3_600_000).toISOString() } : { status: "CONFIRMED", expires_at: null }));
+        (await tellClient(pay ? "Votre hôte a accepté ! Payez votre participation dans les 24 h pour confirmer." : "Votre réservation est acceptée !"));
+        await log(user, "Réservation acceptée", `#${id}`);
         break;
+      }
       case "refuse":
         only(manager, "PENDING", "UNPAID", "PAID");
         (await refund(b, 100));
         (await update("bookings", id, { status: "REFUSED", reason: text(body.reason, 300) ?? null }));
         (await tellClient("Votre demande de réservation a été refusée."));
+        await log(user, "Réservation refusée", `#${id}`, text(body.reason, 300) ?? "");
         break;
       case "complete":
         only(manager && b.platform === "hotelhub", "CONFIRMED");
         need(b.start_date <= today(), "Le séjour n'a pas encore commencé");
         (await update("bookings", id, { status: "COMPLETED" }));
         (await tellClient("Votre séjour est terminé : donnez votre avis !"));
+        await log(user, "Séjour terminé", `#${id}`);
         break;
       case "cancel": {
         only(true, ...BLOCKING);
         // L'hôte qui annule rembourse tout. Pour un hôtel, sa propre politique s'applique.
-        if (manager) (await refund(b, 100));
-        else if (RULES[b.platform].wallet) (await refund(b, (await refundPct(b))));
-        (await update("bookings", id, { status: "CANCELLED" }));
+        const back = manager ? (await refund(b, 100)) : RULES[b.platform].wallet ? (await refund(b, (await refundPct(b)))) : 0;
+        (await update("bookings", id, { status: "CANCELLED", reason: text(body.reason, 300) ?? null }));
         manager ? (await tellClient("Votre réservation a été annulée par l'établissement ou l'hôte.")) : (await tellManagers("{name} a annulé sa réservation"));
+        await log(user, "Réservation annulée", `#${id}`, back ? `${back} FCFA remboursés` : "");
         break;
       }
       case "modify": {
-        only(client, "UNPAID", "PENDING");
+        // Après l'accord de l'hôte, les dates ne bougent plus : il faudrait un nouvel accord.
+        only(client, ...(RULES[b.platform].answerHours ? ["PENDING"] : ["UNPAID", "PENDING"]));
         const start = body.startDate ?? b.start_date, end = body.endDate ?? b.end_date;
         checkDates(start, end);
         const units = (await all("SELECT o.* FROM booking_units x JOIN offers o ON o.id = x.offer_id WHERE x.booking_id = ?", id));
@@ -219,10 +250,11 @@ export async function act(user, id, body) {
         need(guests <= cap, "Ce logement accueille au maximum {n} personne(s)", { n: cap });
         const o = b.offer_id && (await get("SELECT * FROM offers WHERE id = ?", b.offer_id));
         if (o?.valid_from) need(start >= o.valid_from && end <= o.valid_to, "Ce logement n'est pas proposé à ces dates");
-        for (const u of units) if (!(await isFree(u.id, start, end, id))) fail(409, "Ce logement est déjà réservé sur une partie de ces dates");
+        for (const u of units) if (!(await isFree(u, start, end, id))) fail(409, "Ce logement est déjà réservé sur une partie de ces dates");
         const perNight = b.units ? b.total / b.units : 0, n = nightsBetween(start, end);
         (await update("bookings", id, { start_date: start, end_date: end, guests, units: n, total: Math.round(perNight * n) }));
         (await tellManagers("{name} a modifié sa réservation"));
+        await log(user, "Réservation modifiée", `#${id}`, `${start} → ${end}`);
         break;
       }
       default:
@@ -277,6 +309,7 @@ export async function addReview(user, body) {
     const r = { booking_id: b.id, user_id: user.id, offer_id: b.offer_id, hotel_id: b.hotel_id, rating: int(body.rating, 1, 5, "Note entre 1 et 5"), comment: text(body.comment, 2000) ?? fail(400, "Écrivez un commentaire") };
     (await insert("reviews", r));
     (await rate(r, 1));
+    await log(user, "Avis publié", `#${b.id}`, `${r.rating}/5`);
     for (const m of (await managersOf({ hotel_id: b.hotel_id, owner_id: (await offerOwner(b)) }))) (await notify(m, "{name} a laissé un avis ({n}/5)", { name: fullName(user), n: r.rating }, "/gestion?tab=reviews"));
   }));
 }
@@ -287,6 +320,7 @@ export async function replyReview(user, id, body) {
   if (r.reply) fail(409, "Vous avez déjà répondu à cet avis");
   (await update("reviews", id, { reply: text(body.reply, 2000) ?? fail(400, "Écrivez une réponse"), reply_at: new Date().toISOString() }));
   (await notify(r.user_id, "Vous avez reçu une réponse à votre avis.", {}, "/compte?tab=reviews"));
+  await log(user, "Réponse à un avis", `#${r.booking_id}`);
 }
 export const deleteReview = async (id) => (await tx(async () => {
   const r = (await get("SELECT * FROM reviews WHERE id = ?", id)) ?? fail(404, "Avis introuvable");

@@ -22,7 +22,7 @@ const STEPS = [
   {
     icon: "user",
     title: "Un seul compte",
-    text: "Identifiez-vous une fois, au moment de réserver : vous l'êtes partout.",
+    text: "Connectez-vous une fois pour voir le détail des logements et réserver : vous l'êtes sur les trois services.",
   },
   {
     icon: "repeat",
@@ -42,8 +42,8 @@ export default function HomePage() {
       <Hero
         variant="centered"
         eyebrow={t("Hôtels · Maisons · Chambres d'hôtes")}
-        title={t("Trouvez où dormir au Cameroun, quel que soit votre séjour")}
-        subtitle={t("Trois façons de se loger, une seule plateforme , un seul compte.")}
+        title={t("Trouvez où dormir au Cameroun, quelles que soient vos préférences")}
+        subtitle={t("Trois façons de se loger, une seule plateforme, un seul compte.")}
         image="https://images.unsplash.com/photo-1610987067555-2947ed187d8b?w=1800&auto=format&fit=crop&q=80"
       >
         <div className="grid gap-3 sm:grid-cols-3">
@@ -76,8 +76,8 @@ export default function HomePage() {
 
       <Section
         eyebrow={t("Comment ça marche")}
-        title={t("Une plateforme, trois services")}
-        subtitle={t("Chaque service garde son univers et ses offres ; votre compte, vos réservations et votre expérience restent les mêmes.")}
+        title={t("À chaque service, son univers, ses offres")}
+        subtitle={t("Hôtel, maison entière ou chambre chez l'habitant : chacun garde son style et ses règles. Votre compte, vos réservations et vos paiements, eux, restent au même endroit.")}
       >
         <ol className="grid gap-6 sm:grid-cols-3">
           {STEPS.map((s, i) => (

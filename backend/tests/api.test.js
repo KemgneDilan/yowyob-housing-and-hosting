@@ -10,7 +10,7 @@ import { after, before, test } from "node:test";
 const PORT = 4999, dir = mkdtempSync(path.join(tmpdir(), "hh-"));
 let api;
 before(async () => {
-  if (process.env.TEST_LIBSQL) await new Promise((ok, ko) => spawn(process.execPath, [path.join(import.meta.dirname, "../setup-online.js")], { env: { ...process.env, DATABASE_URL: `file:${path.join(dir, "hh-v2.sqlite")}`, ADMIN_EMAIL: "chef@x.cm", ADMIN_PASSWORD: "motdepasselong", DEMO_PASSWORD: "demo1234" }, stdio: "inherit" }).on("exit", (c) => (c ? ko(new Error("setup")) : ok())));
+  if (process.env.TEST_LIBSQL) await new Promise((ok, ko) => spawn(process.execPath, [path.join(import.meta.dirname, "../setup-online.js")], { env: { ...process.env, DATABASE_URL: `file:${path.join(dir, "hh-v2.sqlite")}`, ADMIN_EMAIL: "admin@housing.cm", ADMIN_PASSWORD: "motdepasselong", DEMO_PASSWORD: "demo1234" }, stdio: "inherit" }).on("exit", (c) => (c ? ko(new Error("setup")) : ok())));
   api = spawn(process.execPath, [path.join(import.meta.dirname, "../server.js")], { env: { ...process.env, ...(process.env.TEST_LIBSQL && { DATABASE_URL: `file:${path.join(dir, "hh-v2.sqlite")}` }), PORT: String(PORT), DATA_DIR: dir, NODE_ENV: "test" }, stdio: "inherit" });
   for (let i = 0; i < 60; i++) { if (await fetch(`http://localhost:${PORT}/api/settings`).then((r) => r.ok, () => false)) return; await new Promise((r) => setTimeout(r, 100)); }
   throw new Error("API non démarrée");
@@ -30,12 +30,22 @@ async function session(email) {
     return j;
   };
   const s = { get: (u, e) => call("GET", u, undefined, e), post: (u, b, e) => call("POST", u, b ?? {}, e), patch: (u, b, e) => call("PATCH", u, b, e), put: (u, b, e) => call("PUT", u, b ?? {}, e), del: (u, e) => call("DELETE", u, undefined, e) };
-  if (email) await s.post("/auth/login", { email, password: "demo1234" });
+  // En ligne, le compte administrateur est créé par setup-online avec son propre mot de passe.
+  if (email) await s.post("/auth/login", { email, password: process.env.TEST_LIBSQL && email === "admin@housing.cm" ? "motdepasselong" : "demo1234" });
   return s;
 }
 const PNG = { type: "image/png", raw: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]), Buffer.alloc(40)]) };
 let n = 0;
-async function newUser() { const s = await session(); const k = ++n; const { user } = await s.post("/auth/register", { firstName: "T", lastName: "Est", email: `t${k}@x.cm`, phone: `69000100${k}`, password: "motdepasse" }, 201); return Object.assign(s, { user }); }
+/** Nouveau voyageur ; `verified` : identité déjà validée (nécessaire pour réserver). */
+async function newUser(verified = true) {
+  const s = await session(); const k = ++n;
+  const { user } = await s.post("/auth/register", { firstName: "T", lastName: "Est", email: `t${k}@x.cm`, phone: `69000100${k}`, password: "motdepasse" }, 201);
+  if (verified) sql("UPDATE users SET id_status = 'APPROVED' WHERE id = ?", user.id);
+  return Object.assign(s, { user });
+}
+const WEBM = { type: "video/webm", raw: Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(40)]) };
+/** Pièce d'identité et vidéo du visage, envoyées en privé. */
+const identity = async (c) => ({ docNumber: "CNI-1", files: [(await c.post("/files?private=1", PNG, 201)).url], video: (await c.post("/files?private=1", WEBM, 201)).url });
 
 test("les prix ne sortent que pour HotelHub", async () => {
   const s = await session();
@@ -124,13 +134,17 @@ test("KamerStay : avis possible dès la moitié du séjour", async () => {
   sql("UPDATE bookings SET start_date = ?, end_date = ? WHERE id = ?", day(-2), day(2), booking.id);
   await c.post("/reviews", { bookingId: booking.id, rating: 5, comment: "Super" });
 });
-test("Loomdaah : gratuit, 24 h, maison entière ou chambres", async () => {
+test("Room Renting : demande, accord sous 24 h, paiement sous 24 h", async () => {
   const c = await newUser(), h = await session("hote@housing.cm");
   const b = { offerId: "rr-h1", mode: "whole", startDate: day(20), endDate: day(22), guests: 2 };
+  // Le montant est connu avant d'envoyer la demande (récapitulatif), jamais sur l'annonce.
+  const q = await c.post("/bookings/quote", b);
+  assert.ok(q.total > 0); assert.equal(q.nights, 2);
+  assert.equal((await c.get("/offers/rr-h1")).offer.price, null);
   const { booking } = await c.post("/bookings", b);
-  assert.deepEqual([booking.status, booking.total, booking.units.length], ["PENDING", null, 2]);
+  assert.deepEqual([booking.status, booking.total, booking.units.length], ["PENDING", q.total, 2]);
   await c.post("/bookings", { offerId: "rr-r1", startDate: day(21), endDate: day(23), guests: 1 }, 409);
-  await c.post(`/bookings/${booking.id}`, { action: "pay", method: "CARD" }, 400).catch(() => c.post(`/bookings/${booking.id}`, { action: "pay", method: "CARD" }, 409));
+  await c.post(`/bookings/${booking.id}`, { action: "pay", method: "CARD" }, 409);
   await h.post(`/bookings/${booking.id}`, { action: "refuse", reason: "Complet" });
   const b2 = (await c.post("/bookings", { ...b, mode: "rooms", roomIds: ["rr-r2"], guests: 1 })).booking;
   await c.post("/bookings", { ...b, mode: "whole" }, 409);
@@ -138,28 +152,87 @@ test("Loomdaah : gratuit, 24 h, maison entière ou chambres", async () => {
   sql("UPDATE bookings SET expires_at = ? WHERE id = ?", new Date(Date.now() - 1000).toISOString(), b2.id);
   await h.post(`/bookings/${b2.id}`, { action: "accept" }, 409);
   assert.equal((await c.get("/bookings")).bookings.find((x) => x.id === b2.id).status, "EXPIRED");
+  // Accord de l'hôte : le voyageur a 24 h pour payer, sinon la réservation expire.
   const b3 = (await c.post("/bookings", { ...b, mode: "rooms", roomIds: ["rr-r2"], guests: 1 })).booking;
-  await h.post(`/bookings/${b3.id}`, { action: "accept" });
+  const ok = (await h.post(`/bookings/${b3.id}`, { action: "accept" })).booking;
+  assert.equal(ok.status, "UNPAID"); assert.ok(ok.expiresAt);
+  await c.post(`/bookings/${b3.id}`, { action: "modify", endDate: day(23) }, 409);
+  assert.ok((await c.get("/payments")).pending.some((x) => x.id === b3.id));
+  const paid = (await c.post(`/bookings/${b3.id}`, { action: "pay", method: "MTN" })).booking;
+  assert.deepEqual([paid.status, paid.paid], ["CONFIRMED", b3.total]);
+  assert.ok((await c.get("/payments")).history.some((x) => x.bookingId === b3.id));
+  const b4 = (await c.post("/bookings", { offerId: "rr-l5", startDate: day(30), endDate: day(31), guests: 1 })).booking;
+  const host5 = (await c.get("/offers/rr-l5")).host;
+  sql("UPDATE bookings SET status = 'UNPAID', expires_at = ? WHERE id = ?", new Date(Date.now() - 1000).toISOString(), b4.id);
+  assert.equal((await c.get("/bookings")).bookings.find((x) => x.id === b4.id).status, "EXPIRED");
+  assert.ok(host5);
   sql("UPDATE bookings SET start_date = ?, end_date = ? WHERE id = ?", day(-3), day(-1), b3.id);
   assert.equal((await c.get("/bookings")).bookings.find((x) => x.id === b3.id).status, "COMPLETED");
   await c.post("/reviews", { bookingId: b3.id, rating: 5, comment: "Merci" });
   await c.patch("/auth/me", { interests: ["cuisine local", "voyages"] });
   assert.ok((await c.get("/offers?platform=room-renting&limit=100")).items.some((o) => o.affinity > 0));
 });
+test("identité vérifiée avant la première réservation", async () => {
+  const c = await newUser(false), a = await session("admin@housing.cm");
+  const b = { offerId: "hr-3", startDate: day(90), endDate: day(92), guests: 1 };
+  await c.post("/bookings", b, 403);
+  await c.post("/identity", { ...(await identity(c)), video: undefined }, 400);
+  await c.post("/identity", { ...(await identity(c)), video: (await c.post("/files?private=1", PNG, 201)).url }, 400);
+  await c.post("/identity", await identity(c));
+  await c.post("/identity", await identity(c), 409);
+  await c.post("/bookings", b, 403);
+  const req = (await a.get("/admin")).identity.find((x) => x.userId === c.user.id);
+  await a.post(`/admin/identity/${req.id}`, { approve: false, reason: "Floue" });
+  assert.equal((await c.get("/auth/me")).user.idStatus, "REJECTED");
+  await c.post("/identity", await identity(c));
+  await a.post(`/admin/identity/${(await a.get("/admin")).identity.find((x) => x.userId === c.user.id && x.status === "PENDING").id}`, { approve: true });
+  await c.post("/bookings", b);
+});
+test("temps de nettoyage entre deux séjours", async () => {
+  const c = await newUser(), h = await session("hote.maison@housing.cm");
+  // Départ à 12 h + 1 h de nettoyage : une arrivée à 14 h le même jour passe.
+  await c.post("/bookings", { offerId: "hr-4", startDate: day(100), endDate: day(102), guests: 1 });
+  await c.post("/bookings", { offerId: "hr-4", startDate: day(102), endDate: day(103), guests: 1 });
+  // 3 h de nettoyage : libre seulement à 15 h, l'arrivée de 14 h est refusée.
+  await h.patch("/offers/hr-4", { cleaning: 180 });
+  await c.post("/bookings", { offerId: "hr-4", startDate: day(110), endDate: day(112), guests: 1 });
+  await c.post("/bookings", { offerId: "hr-4", startDate: day(112), endDate: day(113), guests: 1 }, 409);
+  await h.patch("/offers/hr-4", { cleaning: 9999 }, 400);
+  const cal = (await c.get("/offers/hr-4")).busy.find((x) => x.from === day(110));
+  assert.equal(cal.freeAt, "15:00");
+  await h.patch("/offers/hr-4", { cleaning: 60 });
+});
+test("position approximative jusqu'au séjour confirmé", async () => {
+  const c = await newUser(), h = await session("hote.maison@housing.cm");
+  const real = (await h.get("/offers/hr-5")).offer;
+  const seen = (await c.get("/offers/hr-5")).offer;
+  assert.ok(seen.approx); assert.equal(seen.address, ""); assert.notEqual(seen.lat, real.lat);
+  assert.ok(!(await c.get("/offers?platform=hotelhub&limit=1")).items[0].approx);
+  const { booking } = await c.post("/bookings", { offerId: "hr-5", startDate: day(120), endDate: day(121), guests: 1 });
+  assert.equal(booking.location, null);
+  await c.post(`/bookings/${booking.id}`, { action: "pay", method: "CARD" });
+  const after = (await c.get("/offers/hr-5")).offer;
+  assert.ok(!after.approx); assert.equal(after.lat, real.lat);
+  assert.ok((await c.get("/bookings")).bookings.find((x) => x.id === booking.id).location);
+});
 test("devenir hôte, publier, pièces privées", async () => {
-  const c = await newUser(), a = await session("admin@housing.cm"), x = await newUser();
+  const c = await newUser(false), a = await session("admin@housing.cm"), x = await newUser();
   await c.post("/files", { type: "text/html", raw: Buffer.from("<script>alert(1)</script>") }, 400);
   await c.post("/files", { type: "image/png", raw: Buffer.from("pas une image du tout") }, 400);
   const cni = (await c.post("/files?private=1", PNG, 201)).url, photo = (await c.post("/files", PNG, 201)).url;
   await x.get(cni.slice(4), 404); await a.get(cni.slice(4)); await x.get(photo.slice(4));
-  const offer = { platform: "room-renting", kind: "house", title: "Ma maison", category: "Maison d'Hôtes", city: "Edéa", capacity: 2, surface: 60, images: Array(5).fill(photo), rooms: [{ title: "A", surface: 20 }, { title: "B", surface: 20 }] };
+  const offer = { platform: "room-renting", kind: "house", title: "Ma maison", category: "Maison d'Hôtes", city: "Edéa", capacity: 2, surface: 60, images: Array(5).fill(photo), rooms: [{ title: "A", surface: 20, price: 5000 }, { title: "B", surface: 20, price: 7000 }] };
   await c.post("/offers", offer, 403);
-  const req = { fullName: "T Est", docNumber: "123", docType: "CNI", phone: "690555555", files: [cni], accept: true };
+  const proof = (await c.post("/files?private=1", PNG, 201)).url;
+  const req = { fullName: "T Est", phone: "690555555", propertyType: "Titre foncier", propertyAddress: "Rue 1, Edéa", propertyFiles: [proof], identity: { ...(await identity(c)), files: [cni] }, accept: true };
   await x.post("/kyc", req, 400);
+  await c.post("/kyc", { ...req, propertyFiles: [] }, 400);
   await c.post("/kyc", req); await c.post("/kyc", req, 409);
+  assert.equal((await c.get("/auth/me")).user.idStatus, "PENDING");
   const k = (await a.get("/admin")).kyc.find((r) => r.userId === c.user.id);
   await x.post(`/admin/kyc/${k.id}`, { approve: true }, 403);
   await a.post(`/admin/kyc/${k.id}`, { approve: true });
+  assert.equal((await c.get("/auth/me")).user.idStatus, "APPROVED");
   await c.post("/offers", { ...offer, images: [photo] }, 400);
   await c.post("/offers", { ...offer, rooms: [] }, 400);
   await c.post("/offers", { ...offer, surface: 30 }, 400);
@@ -171,6 +244,7 @@ test("devenir hôte, publier, pièces privées", async () => {
   await a.post(`/admin/offers/${o.id}/status`, { disabled: true });
   await c.patch(`/offers/${o.id}`, { status: "active" }, 403);
   await a.post(`/admin/offers/${o.id}/status`, { disabled: false });
+  assert.equal((await x.post("/bookings/quote", { offerId: o.id, mode: "whole", startDate: day(9), endDate: day(10), guests: 1 })).total, 12000);
   const { booking } = await x.post("/bookings", { offerId: o.id, startDate: day(9), endDate: day(10), guests: 1 });
   await c.del(`/offers/${o.id}`, 409);
   await x.post(`/bookings/${booking.id}`, { action: "cancel" });
@@ -185,13 +259,26 @@ test("directeur, PDG, personnel", async () => {
   const o = (await d.post("/offers", room)).offer; await d.post("/offers", room, 400); await d.del(`/offers/${o.id}`);
   await d.patch("/hotels/h1", { receptionOpen: "09:00", description: "Nouvelle" });
   await d.post("/staff", { name: "Zoé", role: "Accueil", contact: "x" }); await c.post("/staff", { name: "x", hotelId: "h1" }, 403);
-  await d.post("/directors", {}, 403);
-  await p.post("/directors", { firstName: "N", lastName: "D", email: "nd@x.cm", password: "motdepasse", hotelId: "h2" });
-  const dir = (await p.get("/manage")).directors.find((x) => x.email === "nd@x.cm");
+  await d.post("/team", { role: "DIRECTEUR", firstName: "X", lastName: "Y", email: "xy@x.cm", password: "motdepasse" }, 403);
+  await p.post("/team", { role: "DIRECTEUR", firstName: "N", lastName: "D", email: "nd@x.cm", password: "motdepasse", hotelId: "h2" });
+  const dir = (await p.get("/manage")).team.find((x) => x.email === "nd@x.cm");
   const s = await session(); await s.post("/auth/login", { email: "nd@x.cm", password: "motdepasse" });
   assert.equal((await s.get("/manage")).hotels[0].id, "h2");
-  await p.patch(`/directors/${dir.id}`, { ...dir, hotelId: "h3" }); await p.del(`/directors/${dir.id}`);
+  await p.patch(`/team/${dir.id}`, { ...dir, hotelId: "h3" }); await p.del(`/team/${dir.id}`);
   await s.get("/manage", 401);
+  // Le gérant crée un réceptionniste, qui traite les réservations mais ne touche ni aux chambres ni à l'hôtel.
+  await d.post("/team", { role: "RECEPTIONNISTE", firstName: "R", lastName: "C", email: "rc@x.cm", password: "motdepasse", hotelId: "h2" }, 400);
+  await d.post("/team", { role: "RECEPTIONNISTE", firstName: "R", lastName: "C", email: "rc@x.cm", password: "motdepasse" });
+  const r = await session(); await r.post("/auth/login", { email: "rc@x.cm", password: "motdepasse" });
+  const rm = await r.get("/manage");
+  assert.equal(rm.canEdit, false); assert.equal(rm.team.length, 0); assert.ok(rm.offers.length);
+  await r.post("/offers", room, 403); await r.patch("/offers/hh-r1", { title: "x" }, 403); await r.del("/offers/hh-r1", 403);
+  await r.patch("/hotels/h1", { name: "x" }, 403); await r.post("/staff", { name: "x" }, 403); await r.post("/team", { firstName: "a", lastName: "b", email: "ab@x.cm", password: "motdepasse" }, 403);
+  const bk = (await c.post("/bookings", { offerId: "hh-r1", startDate: day(140), endDate: day(141), guests: 1, arrivalTime: "15:00" })).booking;
+  await c.post(`/bookings/${bk.id}`, { action: "pay", method: "CARD" });
+  await r.post(`/bookings/${bk.id}`, { action: "accept" });
+  const rec = (await d.get("/manage")).team.find((x) => x.email === "rc@x.cm");
+  await d.del(`/team/${rec.id}`);
   await p.patch("/hotels/h2", { active: false }); assert.ok(!(await c.get("/hotels")).hotels.some((h) => h.id === "h2")); await p.patch("/hotels/h2", { active: true });
   await p.post("/bookings", { offerId: "hh-r3", startDate: day(5), endDate: day(6), guests: 1, arrivalTime: "12:00" }, 403);
 });
@@ -209,26 +296,30 @@ test("messages, favoris, profil", async () => {
   const s = await session(); await s.post("/auth/login", { email: c.user.phone, password: "nouveau123" });
 });
 test("administration : suspendre, supprimer, modérer, réglages", async () => {
-  const a = await session("admin@housing.cm"), sa = await session("superadmin@housing.cm"), c = await newUser();
-  await c.get("/admin", 403); assert.equal((await a.get("/admin")).finance, undefined); assert.ok((await sa.get("/admin")).finance);
-  await a.put("/admin/settings", { commission_pct: 1 }, 403); await sa.put("/admin/settings", { commission_pct: 200 }, 400);
-  await sa.put("/admin/settings", { commission_pct: 12, rates: { EUR: 0.0016 } }); assert.equal((await c.get("/settings")).rates.EUR, 0.0016);
+  const a = await session("admin@housing.cm"), c = await newUser();
+  await c.get("/admin", 403); const all = await a.get("/admin"); assert.ok(all.finance); assert.ok(all.transactions.length);
+  assert.ok(all.log.some((l) => l.action === "Paiement"), "les actions des voyageurs sont au journal");
+  await a.put("/admin/settings", { commission_pct: 200 }, 400);
+  await a.put("/admin/settings", { commission_pct: 12, rates: { EUR: 0.0016 } }); assert.equal((await c.get("/settings")).rates.EUR, 0.0016);
+  assert.equal((await c.get("/settings")).refund.fullDays, 7);
   await a.post(`/admin/users/${c.user.id}/suspend`, { suspended: true }); await c.get("/bookings", 401);
   await a.post(`/admin/users/${c.user.id}/suspend`, { suspended: false }); await c.get("/bookings");
   const { booking } = await c.post("/bookings", { offerId: "rr-l3", startDate: day(15), endDate: day(16), guests: 1 });
   assert.equal((await a.del("/admin/offers/rr-l3")).cancelled, 1);
   assert.equal((await c.get("/bookings")).bookings.find((b) => b.id === booking.id).status, "CANCELLED");
   const r = (await a.get("/admin")).reviews[0]; await a.del(`/admin/reviews/${r.id}`);
-  await sa.post("/admin/admins", { firstName: "N", lastName: "A", email: "na@x.cm", password: "motdepasse" }); await a.post("/admin/admins", {}, 403);
-  const admins = (await sa.get("/admin")).users; await a.del(`/admin/users/${admins.find((u) => u.role === "SUPERADMIN").id}`, 403);
+  await a.post("/admin/admins", {}, 404);
+  assert.equal(all.users.filter((u) => u.role === "ADMIN").length, 1);
+  await a.del(`/admin/users/${all.users.find((u) => u.role === "ADMIN").id}`, 403);
   await a.del(`/admin/users/${c.user.id}`); await c.get("/bookings", 401);
   assert.ok((await a.get("/admin")).log.length >= 5);
 });
 test("KYC refusé puis redemandé", async () => {
   const c = await newUser(), a = await session("admin@housing.cm"), f = (await c.post("/files?private=1", PNG, 201)).url;
-  const req = { fullName: "A", docNumber: "1", phone: "690777777", files: [f], accept: true };
+  const req = { fullName: "A", phone: "690777777", propertyType: "Contrat de bail", propertyAddress: "Bonamoussadi", propertyFiles: [f], identity: await identity(c), accept: true };
   await c.post("/kyc", req); const k = (await a.get("/admin")).kyc.find((x) => x.userId === c.user.id);
-  await a.post(`/admin/kyc/${k.id}`, { approve: false, reason: "Flou" }); assert.equal((await c.get("/kyc")).request.reason, "Flou"); await c.post("/kyc", req);
+  await a.post(`/admin/kyc/${k.id}`, { approve: false, reason: "Flou" }); assert.equal((await c.get("/kyc")).request.reason, "Flou");
+  await c.post("/kyc", { ...req, identity: undefined }); // l'identité, déjà envoyée, n'est pas redemandée
 });
 
 test("deux réservations au même instant : une seule passe", async () => {
@@ -240,5 +331,5 @@ test("deux réservations au même instant : une seule passe", async () => {
 test("trop d'essais de mot de passe : bloqué", async () => {
   const s = await session();
   for (let i = 0; i < 10; i++) await s.post("/auth/login", { email: "admin@housing.cm", password: "faux" }, 401);
-  await s.post("/auth/login", { email: "admin@housing.cm", password: "demo1234" }, 429);
+  await s.post("/auth/login", { email: "admin@housing.cm", password: process.env.TEST_LIBSQL ? "motdepasselong" : "demo1234" }, 429);
 });
