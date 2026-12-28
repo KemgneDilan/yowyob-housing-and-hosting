@@ -1,0 +1,5 @@
+databaseChangeLog:
+  # Le changeset d'exemple généré (001-initial-schema / sample_items) a été retiré avec le code
+  # SampleItem : aucune base n'avait encore été déployée.
+  - include:
+      file: db/changelog/001_create_tables.sql

@@ -1,8 +1,15 @@
-// Lance l'API et le site ensemble. Ctrl+C arrête les deux.
+// Lance le site. L'API est désormais le backend Spring Boot (hh-platform-api), à démarrer à part :
+//   cd hh-platform-api && docker compose up -d postgres redis kafka && ./mvnw spring-boot:run
+// L'ancien backend Node (dossier backend/) est débranché mais conservé : `npm run dev:ancien-backend`
+// le relance avec le site, pour comparaison uniquement.
 import { spawn } from "node:child_process";
 import path from "node:path";
 
-const apiPort = process.env.PORT ?? "4000";
+const legacy = process.argv.includes("--ancien-backend");
+const viteArgs = process.argv.slice(2).filter((a) => a !== "--ancien-backend");
+const legacyPort = "4000";
+// Le proxy de Vite (frontend/vite.config.js) lit API_TARGET pour savoir où envoyer /api.
+const apiTarget = legacy ? `http://localhost:${legacyPort}` : (process.env.API_TARGET ?? "http://localhost:8080");
 const children = [];
 let stopping = false;
 
@@ -13,10 +20,10 @@ function stop(code) {
   process.exitCode = code;
 }
 
-function run(name, dir, args) {
+function run(name, dir, args, env = {}) {
   const child = spawn(process.execPath, args, {
     cwd: path.join(import.meta.dirname, dir),
-    env: { ...process.env, PORT: apiPort },
+    env: { ...process.env, ...env },
     stdio: "inherit",
   });
   child.on("error", (e) => console.error(`${name} : ${e.message}`));
@@ -30,11 +37,15 @@ function run(name, dir, args) {
 process.on("SIGINT", () => stop(0));
 process.on("SIGTERM", () => stop(0));
 
-run("L'API", "backend", ["--env-file-if-exists=.env", "server.js"]);
-// On attend que l'API réponde avant d'ouvrir le site : pas d'erreur 502 au démarrage.
-for (let i = 0; i < 50 && !stopping; i++) {
-  const ok = await fetch(`http://localhost:${apiPort}/api/auth/me`).then((r) => r.ok, () => false);
-  if (ok) break;
-  await new Promise((r) => setTimeout(r, 200));
+if (legacy) {
+  run("L'ancien backend Node", "backend", ["--env-file-if-exists=.env", "server.js"], { PORT: legacyPort });
+  for (let i = 0; i < 50 && !stopping; i++) {
+    const ok = await fetch(`http://localhost:${legacyPort}/api/auth/me`).then((r) => r.ok, () => false);
+    if (ok) break;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+} else {
+  const up = await fetch(`${apiTarget}/actuator/health`).then((r) => r.ok, () => false);
+  if (!up) console.warn(`\nL'API Spring Boot ne répond pas sur ${apiTarget} : démarre hh-platform-api (voir son README).\n`);
 }
-if (!stopping) run("Le site", "frontend", ["node_modules/vite/bin/vite.js", ...process.argv.slice(2)]);
+if (!stopping) run("Le site", "frontend", ["node_modules/vite/bin/vite.js", ...viteArgs], { API_TARGET: apiTarget });

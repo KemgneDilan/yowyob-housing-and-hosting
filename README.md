@@ -3,19 +3,28 @@
 Une plateforme et un seul compte pour **HotelHub**, **House Renting** et **Room Renting**.
 
 - `frontend/` : React + Tailwind (Vite, React Router), en `.jsx`
-- `backend/` : API Node.js (Express), base SQLite
-- `shared/` : calcul des prix et dates, utilisés par les deux
+- `hh-platform-api/` : **l'API**, Spring Boot (WebFlux, R2DBC, PostgreSQL/PostGIS, Redis, Kafka), consommatrice du Kernel Yowyob. Voir [hh-platform-api/README.md](hh-platform-api/README.md).
+- `backend/` : **ancien** backend Node.js (Express, SQLite), **débranché** : conservé pour référence, plus lancé ni déployé.
+- `shared/` : calcul des prix et dates de l'ancien backend, encore importé par le frontend
 
-## Lancer (Node.js 22.13 ou plus)
+## Lancer
 
-```bash
-npm run setup   # la première fois seulement
-npm run dev     # lance l'API et le site ensemble
-```
+1. L'API (Java 21, Docker) — détails dans [hh-platform-api/README.md](hh-platform-api/README.md) :
 
-Puis ouvrir http://localhost:5180. `Ctrl+C` arrête tout.
+   ```bash
+   cd hh-platform-api
+   docker compose up -d postgres redis kafka
+   ./mvnw spring-boot:run          # http://localhost:8080
+   ```
 
-**Erreur 502 ?** L'API (port 4000) ne tourne pas : arrêter puis relancer `npm run dev` depuis ce dossier, pas depuis `frontend/`.
+2. Le site (Node.js 22.13 ou plus), dans un autre terminal :
+
+   ```bash
+   npm run setup   # la première fois seulement
+   npm run dev     # http://localhost:5180, /api est relayé vers http://localhost:8080
+   ```
+
+**Attention :** le frontend appelle encore les routes de l'ancien backend Node (`/api/auth/...`, `/api/offers`...). Tant qu'il n'est pas rebranché sur la nouvelle API, ses écrans qui lisent des données ne fonctionnent pas. Pour comparaison seulement, `npm run setup:ancien-backend` puis `npm run dev:ancien-backend` relancent l'ancien couple Node + site.
 
 ## Comptes de démonstration (mot de passe : `demo1234`)
 
@@ -36,7 +45,12 @@ Les données sont dans `backend/data/`. Une base existante est mise à jour tout
 
 Tests des règles métier : `cd backend && npm test`
 
-## Mettre en ligne (Vercel + Turso)
+## Mettre en ligne
+
+- **API** : Docker Compose derrière le Traefik Yowyob, sur `https://hh.yowyob.com/hh-platform-api` (voir [hh-platform-api/README.md](hh-platform-api/README.md)).
+- **Site** : Vercel. `vercel.json` relaie désormais `/api/*` vers l'API Spring Boot ; `.vercelignore` exclut `api/` et `backend/`, qui ne sont plus déployés.
+
+### Ancienne mise en ligne Node (Vercel + Turso), conservée pour mémoire
 
 1. Créer une base sur https://turso.tech et copier son adresse et son jeton.
 2. Copier `backend/.env.example` en `backend/.env.online` et le remplir.
@@ -56,5 +70,4 @@ En ligne, les comptes d'exemple n'ont pas le mot de passe `demo1234`. Si `ADMIN_
 | Afficher ou cacher les prix, délais de réponse et de paiement, position protégée | `shared/price-units.js` |
 | Les témoignages et les textes des services | `frontend/src/config/content.js` |
 | La traduction anglaise | `frontend/src/i18n/en.js` |
-| Les règles de réservation et de paiement | `backend/bookings.js` |
-| Les offres de démonstration | `backend/seed.js` et `backend/seed-data/` |
+| Les règles de réservation, de contribution, la sécurité | `hh-platform-api/` (voir son README) |

@@ -1,3 +1,7 @@
 captures
-backend/data
-backend/tests
+# Ancien backend Node : débranché (remplacé par hh-platform-api), conservé dans le dépôt
+# mais plus déployé sur Vercel (backend/ couvre aussi backend/data et backend/tests).
+# Le dossier api/ serait sinon publié comme fonction serverless.
+api/
+backend/
+hh-platform-api/

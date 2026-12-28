@@ -13,6 +13,7 @@ export default defineConfig({
     strictPort: true, // message clair si le port est déjà pris
     fs: { allow: [dir("."), dir("../shared")] },
     // Le navigateur voit une seule adresse : le cookie de session marche partout.
-    proxy: { "/api": `http://localhost:${process.env.PORT ?? 4000}` },
+    // API_TARGET est fourni par dev.js : le backend Spring Boot (port 8080) par défaut.
+    proxy: { "/api": process.env.API_TARGET ?? "http://localhost:8080" },
   },
 });

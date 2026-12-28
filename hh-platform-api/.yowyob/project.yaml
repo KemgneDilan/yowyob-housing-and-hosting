@@ -1,0 +1,59 @@
+project:
+  name: hh-platform-api
+  type: kernel-consumer
+  architecture: hexagonal
+  standardVersion: 0.1.0
+  blueprint: backend-spring-hexagonal
+  blueprintVersion: 0.1.0
+  repository:
+    organization: yowyobcd
+    branch: main
+
+runtime:
+  language: java
+  java: 21
+  springBoot: 4.0.6
+  buildTool: maven
+
+stack:
+  web: webflux
+  persistence: r2dbc
+  database: postgresql
+  migration: liquibase
+  cache: redis
+  messaging: kafka
+  search: none
+
+infrastructure:
+  network: yowyob
+  capabilities:
+    postgresql: dedicated
+    redis: shared
+    kafka: shared
+    elasticsearch: disabled
+    minio: disabled
+deployment:
+  mode: docker-compose
+  domain: hh.yowyob.com
+  pathPrefix: /hh-platform-api
+
+kernel:
+  enabled: true
+  baseUrl: https://kernel-core.yowyob.com
+  tenantId: 11111111-1111-1111-1111-111111111111
+  clientId: hh-platform-api
+  consumedServices:
+    - KYC
+    - ORGANIZATION
+    - SETTINGS
+    - NOTIFICATION
+    - AUTH
+    - ACTOR
+    - ROLES
+    - ADMINISTRATION
+    - ADDRESSES
+    - FILE
+    - DISPUTE
+    - RATINGS
+    - PLATFORM
+    - PAYMENT

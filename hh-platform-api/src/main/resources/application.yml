@@ -1,0 +1,89 @@
+server:
+  port: ${APP_PORT:8080}
+  # Derrière Traefik (StripPrefix /hh-platform-api) : les en-têtes X-Forwarded-* donnent la bonne URL.
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: hh-platform-api
+  config:
+    # En développement, `mvn spring-boot:run` lit le .env du projet (format KEY=VALUE). En production,
+    # le .env est fourni par Ansible Vault et passé en variables d'environnement par Docker.
+    import: "optional:file:.env[.properties]"
+  r2dbc:
+    url: r2dbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:hh-platform-api}
+    username: ${DB_USERNAME:hh-platform-api}
+    password: ${DB_PASSWORD:}
+    pool:
+      initial-size: 2
+      max-size: 20
+  liquibase:
+    enabled: ${LIQUIBASE_ENABLED:true}
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:hh-platform-api}
+    user: ${DB_USERNAME:hh-platform-api}
+    password: ${DB_PASSWORD:}
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  data:
+    redis:
+      client-type: lettuce
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2s
+  kafka:
+    # Lu par config/ReactorKafkaConfig (Reactor Kafka ; spring-kafka n'est pas utilisé).
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  health:
+    # Redis et Kafka sont partagés en production : leur panne ne doit pas rendre l'API « non prête ».
+    redis:
+      enabled: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+yowyob:
+  kernel:
+    base-url: ${KERNEL_BASE_URL:https://kernel-core.yowyob.com}
+    client-id: ${KERNEL_CLIENT_ID:hh-platform-api}
+    api-key: ${KERNEL_API_KEY:}
+    tenant-id: ${KERNEL_TENANT_ID:11111111-1111-1111-1111-111111111111}
+
+hh:
+  swagger-server-url: ${SWAGGER_SERVER_URL:}
+  reservation:
+    delai-reponse: ${HH_DELAI_REPONSE:24h}
+    max-nuits: ${HH_MAX_NUITS:30}
+    fuseau-horaire: Africa/Douala
+  kafka:
+    consumers-enabled: ${HH_KAFKA_CONSUMERS_ENABLED:true}
+  security:
+    jwks-uri: ${HH_JWKS_URI:${KERNEL_BASE_URL:https://kernel-core.yowyob.com}/.well-known/jwks.json}
+    public-key-location: ${HH_JWT_PUBLIC_KEY_LOCATION:}
+    issuer: ${HH_JWT_ISSUER:kernel-core}
+    enforce-tenant: ${HH_ENFORCE_TENANT:true}
+  kernel:
+    stub-enabled: ${HH_KERNEL_STUB:false}
+    business-actor-valid-statuses: APPROVED
+  notifications:
+    externes-actives: ${HH_NOTIFICATIONS_EXTERNES:false}
+  workers:
+    schedulers-enabled: ${HH_SCHEDULERS_ENABLED:true}
+
+logging:
+  level:
+    com.yowyob.hh: INFO
+    # Reactor Kafka réessaie en boucle quand Kafka est absent : on évite d'inonder les journaux.
+    org.apache.kafka: WARN
